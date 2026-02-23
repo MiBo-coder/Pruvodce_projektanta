@@ -1,0 +1,3711 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Průvodce projektanta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    
+    <style>
+        /* SPOLEČNÉ STYLY */
+        body { 
+            background-color: #f1f5f9; 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+        }
+        
+        /* Scrollbary */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        input:focus, select:focus { 
+            outline: 2px solid #2563eb; 
+            outline-offset: 1px; 
+            border-color: #2563eb; 
+        }
+         
+        .input-primary {
+            border: 1px solid #94a3b8;
+            color: #0f172a;
+            background-color: #ffffff;
+            font-weight: 600;
+        }
+        
+        .table-header { 
+            font-size: 0.75rem; 
+            text-transform: uppercase; 
+            color: #475569; 
+            font-weight: 800; 
+            letter-spacing: 0.025em; 
+        }
+        
+        /* Animace */
+        .row-animation { animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .pressure-box {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+        }
+
+        /* Toggle Button */
+        .toggle-checkbox:checked { right: 0; border-color: #2563eb; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #2563eb; }
+
+        /* Filtry pro čerpadla */
+        .checkbox-wrapper { 
+            display: flex; 
+            align-items: center; 
+            margin-bottom: 0.35rem; 
+            cursor: pointer; 
+        }
+        .checkbox-wrapper input { 
+            margin-right: 0.5rem; 
+            width: 1rem; 
+            height: 1rem; 
+            accent-color: #2563eb; 
+        }
+        .checkbox-wrapper span { 
+            font-size: 0.85rem; 
+            color: #4b5563; 
+        }
+        .checkbox-wrapper:hover span { 
+            color: #1d4ed8; 
+        }
+        
+        .select-all-wrapper { 
+            border-bottom: 1px solid #f1f5f9; 
+            padding-bottom: 0.5rem; 
+            margin-bottom: 0.5rem; 
+            font-weight: 600; 
+        }
+        .select-all-wrapper span { 
+            color: #2563eb; 
+            font-size: 0.8rem; 
+        }
+
+        .filter-section { 
+            border-bottom: 1px solid #e5e7eb; 
+            padding-bottom: 1rem; 
+            margin-bottom: 1rem; 
+        }
+        .filter-title { 
+            font-weight: 700; 
+            font-size: 0.8rem; 
+            text-transform: uppercase; 
+            color: #1e3a8a; 
+            margin-bottom: 0.5rem; 
+            letter-spacing: 0.05em; 
+        }
+        .filter-subtitle { 
+            font-size: 0.7rem; 
+            color: #9ca3af; 
+            text-transform: none; 
+            font-weight: normal; 
+            margin-left: 4px; 
+        }
+
+        /* Úvodní obrazovka - karty kroků */
+        .step-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .step-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 50px rgba(37, 99, 235, 0.2);
+        }
+
+        /* Navigační breadcrumbs */
+        .nav-step { 
+            padding: 0.5rem 1rem; 
+            font-size: 0.875rem; 
+            font-weight: 700; 
+            border-radius: 9999px; 
+            transition: all 0.2s; 
+            cursor: pointer;
+        }
+        .nav-step-active { 
+            background-color: #2563eb; 
+            color: white; 
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); 
+        }
+        .nav-step-inactive { 
+            background-color: white; 
+            color: #94a3b8; 
+            border: 1px solid #e2e8f0; 
+        }
+        .nav-step-completed { 
+            background-color: #10b981; 
+            color: white; 
+        }
+
+        /* Skrývání sekcí */
+        .hidden { display: none !important; }
+    /* ================================================================
+       MOBILNI RESPONSIVITA
+       ================================================================ */
+
+    #mobile-fab {
+        display: none;
+        position: fixed;
+        bottom: 20px;
+        left: 16px;
+        z-index: 200;
+        width: 50px; height: 50px;
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        font-size: 22px;
+        box-shadow: 0 4px 18px rgba(37,99,235,0.45);
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.15s;
+    }
+    #mobile-fab:active { transform: scale(0.91); }
+
+    #mobile-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.48);
+        z-index: 150;
+    }
+    #mobile-backdrop.mob-visible { display: block; }
+
+    @media screen and (max-width: 767px) {
+        html { height: auto !important; overflow: auto !important; }
+        body { height: auto !important; overflow: auto !important; overflow-x: hidden !important; }
+        body > .flex-1 { overflow: visible !important; height: auto !important; }
+        .flex-1.overflow-hidden.relative.w-full { overflow: visible !important; height: auto !important; }
+
+        #welcome-screen, #step-1-screen, #step-2-screen, #step-3-screen {
+            position: relative !important;
+            height: auto !important;
+            min-height: calc(100vh - 60px);
+            overflow: visible !important;
+            flex-direction: column !important;
+            inset: auto !important;
+        }
+
+        #step-1-screen > aside,
+        #step-2-screen > aside,
+        #step-3-screen > aside {
+            position: fixed !important;
+            top: 0 !important; left: 0 !important;
+            height: 100% !important;
+            width: 82vw !important; max-width: 300px !important;
+            z-index: 160 !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
+            transform: translateX(-110%);
+            transition: transform 0.27s cubic-bezier(0.4,0,0.2,1);
+            box-shadow: 6px 0 28px rgba(0,0,0,0.22);
+        }
+        #step-1-screen > aside.mob-open,
+        #step-2-screen > aside.mob-open,
+        #step-3-screen > aside.mob-open {
+            transform: translateX(0%) !important;
+        }
+
+        #step-1-screen > main, #step-2-screen > main, #step-3-screen > main {
+            width: 100% !important; height: auto !important;
+            overflow: visible !important; flex: none !important; display: block !important;
+        }
+        #step-1-screen > main > .flex-1, #step-2-screen > main > .flex-1 {
+            overflow: visible !important; height: auto !important; flex: none !important;
+        }
+
+        #step-1-screen > main > .bg-white.border-t,
+        #step-2-screen > main > .bg-white.border-t {
+            position: sticky !important; bottom: 0 !important; z-index: 30 !important;
+        }
+
+        #step-1-screen .bg-white.border-t .max-w-6xl,
+        #step-2-screen .bg-white.border-t .max-w-6xl {
+            flex-direction: column !important; gap: 0.6rem !important; align-items: stretch !important;
+        }
+        #step-1-screen .bg-white.border-t .flex.gap-4,
+        #step-2-screen .bg-white.border-t .flex.gap-4 {
+            flex-direction: column !important; gap: 0.5rem !important;
+        }
+        #step-1-screen .bg-white.border-t .bg-blue-600,
+        #step-1-screen .bg-white.border-t .pressure-box,
+        #step-2-screen .bg-white.border-t .bg-blue-600 { width: 100% !important; min-width: 0 !important; }
+        #step-2-screen .bg-white.border-t .grid.grid-cols-4 { grid-template-columns: 1fr 1fr !important; }
+        #step-1-screen .bg-white.border-t button,
+        #step-2-screen .bg-white.border-t button { width: 100% !important; justify-content: center; }
+
+        #step-1-screen .bg-white.rounded-xl.shadow-md,
+        #step-2-screen .bg-white.rounded-xl.shadow-md { overflow-x: auto !important; }
+        #table-header-row, #nozzles-container > div { min-width: 540px !important; }
+        #pipes-container > div { min-width: 620px !important; }
+
+        #pump-result-view { flex-direction: column !important; overflow: visible !important; height: auto !important; }
+        #pump-result-view > div:first-child { width: 100% !important; border-right: none !important; border-bottom: 1px solid #e2e8f0 !important; overflow: visible !important; }
+        #pump-result-view > div:last-child { width: 100% !important; min-height: 280px; }
+        #tabs-header { height: auto !important; flex-wrap: wrap !important; padding: 0.5rem !important; }
+        #step-3-screen > main { overflow: visible !important; }
+        #msg-empty-3, #msg-notfound-3 { position: relative !important; min-height: 200px; }
+
+        #navigation-bar { gap: 0.25rem !important; padding: 0.25rem !important; }
+        .nav-step { padding: 0.3rem 0.55rem !important; font-size: 0.68rem !important; }
+
+        #welcome-screen .grid { grid-template-columns: 1fr !important; }
+        #welcome-screen h2 { font-size: 1.7rem !important; }
+
+        #mobile-fab { display: flex !important; }
+    }
+
+    @media screen and (min-width: 768px) and (max-width: 1023px) {
+        #step-1-screen > aside, #step-2-screen > aside { width: 250px !important; }
+        #step-3-screen > aside { width: 220px !important; }
+    }
+
+    </style>
+</head>
+<body class="text-slate-900 h-screen flex flex-col overflow-hidden">
+
+    <!-- MOBILNÍ: tmavé pozadí za sidebarem -->
+    <div id="mobile-backdrop" onclick="mobCloseSidebar()"></div>
+
+    <!-- MOBILNÍ: FAB tlačítko pro otevření sidebaru (⚙️) -->
+    <button id="mobile-fab" onclick="mobToggleSidebar()" aria-label="Menu">
+    <svg id="fab-icon-arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18l6-6-6-6"/>
+    </svg>
+    <svg id="fab-icon-close" style="display: none;" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 6L6 18"/><path d="M6 6l12 12"/>
+    </svg>
+</button>
+
+    <!-- HLAVNÍ HEADER -->
+    <header class="bg-white border-b border-slate-300 shadow-sm z-20 flex-none">
+        <div class="max-w-[1600px] mx-auto px-6 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-2 rounded-lg font-bold text-xl shadow-md">💧</div>
+                <div>
+                    <h1 class="text-xl font-extrabold text-slate-900 leading-tight tracking-tight">Průvodce projektanta</h1>
+                    <div class="text-[10px] text-slate-500 font-medium">Komplexní nástroj pro návrh zavlažovacích systémů</div>
+                </div>
+            </div>
+
+            <!-- NAVIGACE MEZI KROKY -->
+            <div id="navigation-bar" class="hidden flex gap-3 items-center bg-slate-100 p-2 rounded-full">
+                <div id="nav-step-1" class="nav-step nav-step-inactive flex items-center gap-2" onclick="showStep(1)">
+                    <span class="bg-white/30 px-1.5 rounded text-xs">1</span> Průtok
+                </div>
+                <div class="text-slate-300">→</div>
+                <div id="nav-step-2" class="nav-step nav-step-inactive flex items-center gap-2" onclick="showStep(2)">
+                    <span class="bg-white/30 px-1.5 rounded text-xs">2</span> Ztráty
+                </div>
+                <div class="text-slate-300">→</div>
+                <div id="nav-step-3" class="nav-step nav-step-inactive flex items-center gap-2" onclick="showStep(3)">
+                    <span class="bg-white/30 px-1.5 rounded text-xs">3</span> Čerpadlo
+                </div>
+            </div>
+
+            <div class="text-[10px] font-mono text-slate-400 bg-slate-50 px-2 py-1 rounded border border-slate-200">Developed by MiBo</div>
+        </div>
+    </header>
+
+    <!-- HLAVNÍ KONTEJNER -->
+    <div class="flex-1 overflow-hidden relative w-full max-w-[1600px] mx-auto my-2">
+
+        <!-- ============================================================================ -->
+        <!-- ÚVODNÍ OBRAZOVKA -->
+        <!-- ============================================================================ -->
+        <div id="welcome-screen" class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50 rounded-xl">
+            <div class="max-w-5xl mx-auto px-8 text-center">
+                <div class="mb-8">
+                    <div class="text-6xl mb-4">💧</div>
+                    <h2 class="text-4xl font-extrabold text-slate-900 mb-3">Vítejte v Průvodci projektanta</h2>
+                    <p class="text-lg text-slate-600">Kterým krokem dnes začneme?</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+                    <!-- KROK 1 -->
+                    <div class="step-card bg-white rounded-2xl shadow-lg border-2 border-blue-200 p-8" onclick="startWithStep(1)">
+                        <div class="bg-blue-100 text-blue-600 w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold mx-auto mb-4">1</div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-3">Výpočet průtoku na sekci</h3>
+                        <p class="text-sm text-slate-600 mb-4">Vypočítejte požadovaný průtok pro vaši sekci na základě použitých trysek a postřikovačů.</p>
+                        <div class="text-xs text-blue-600 font-semibold">Začít zde →</div>
+                    </div>
+
+                    <!-- KROK 2 -->
+                    <div class="step-card bg-white rounded-2xl shadow-lg border-2 border-indigo-200 p-8" onclick="startWithStep(2)">
+                        <div class="bg-indigo-100 text-indigo-600 w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold mx-auto mb-4">2</div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-3">Výpočet tlakových ztrát</h3>
+                        <p class="text-sm text-slate-600 mb-4">Určete celkové tlakové ztráty v potrubí, tvarovkách a armatuře.</p>
+                        <div class="text-xs text-indigo-600 font-semibold">Začít zde →</div>
+                    </div>
+
+                    <!-- KROK 3 -->
+                    <div class="step-card bg-white rounded-2xl shadow-lg border-2 border-blue-200 p-8" onclick="startWithStep(3)">
+                        <div class="bg-blue-100 text-blue-600 w-16 h-16 rounded-full flex items-center justify-center text-2xl font-bold mx-auto mb-4">3</div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-3">Návrh čerpadla</h3>
+                        <p class="text-sm text-slate-600 mb-4">Najděte nejvhodnější čerpadlo podle zadaného průtoku a tlaku.</p>
+                        <div class="text-xs text-blue-600 font-semibold">Začít zde →</div>
+                    </div>
+                </div>
+
+                <div class="mt-12 text-sm text-slate-500">
+                    <p>💡 <strong>Tip:</strong> Pro kompletní návrh doporučujeme postupovat kroky 1 → 2 → 3. Data se mezi kroky automaticky přenáší.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================================ -->
+        <!-- KROK 1: VÝPOČET PRŮTOKU NA SEKCI -->
+        <!-- ============================================================================ -->
+        <div id="step-1-screen" class="hidden absolute inset-0 flex flex-row overflow-hidden bg-white shadow-2xl rounded-xl border border-slate-200">
+            
+            <!-- SIDEBAR KROK 1 -->
+            <aside class="w-80 bg-white border-r border-slate-300 flex flex-col overflow-y-auto z-0 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+                <div class="p-4 space-y-6">
+                    
+                    <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold text-indigo-900 text-xs uppercase tracking-wide mb-2 border-b border-indigo-200 pb-1">1. Typ sekce</h3>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Technologie trysek</label>
+                        <select id="series-select" class="w-full text-sm rounded-lg p-2.5 shadow-sm input-primary cursor-pointer border-indigo-300 text-indigo-900" onchange="changeSeries()">
+                            <optgroup label="Rozprašovací trysky">
+                                <option value="SPRAY">Rozprašovací (A; A-HE; STRIP)</option>
+                                </optgroup>
+                                <optgroup label="Rotační trysky">
+                                    <option value="ROTATOR">MP Rotator (Všechny řady)</option>
+                                </optgroup>
+                                <optgroup label="Rotační postřikovače">
+                                    <option value="PGJ">Hunter PGJ</option>
+                                    <option value="PGP">Hunter PGP Ultra / I-20</option>
+                                    <option value="I_25">Hunter I-25</option>
+                                </optgroup>
+                                <optgroup label="Kapková závlaha">
+                                    <option value="DRIP_LINE">Kapkovací potrubí</option>
+                                    <option value="DRIP_TAPE">Kapkovací pásky</option>
+                                </optgroup>
+                        </select>
+                        <div class="mt-2 text-[10px] text-indigo-700 leading-tight">
+                            Volba určuje dostupný sortiment a pracovní tlak. Nelze kombinovat různé technologie na jedné sekci.
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wide mb-2 border-b border-slate-200 pb-1">2. Parametry výpočtu</h3>
+                        
+                        <div>
+                             <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Zobrazit výsledek v</label>
+                             <select id="unit-result" class="w-full text-xs rounded-lg p-2 shadow-sm input-primary cursor-pointer">
+                                <option value="ls" selected>l/s</option>
+                                <option value="lmin">l/min</option>
+                                <option value="m3h">m³/h</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="flush-warning-box" class="hidden bg-amber-50 border border-amber-200 p-4 rounded-xl shadow-sm">
+                        <div class="flex gap-2 items-start">
+                            <div class="text-amber-600 mt-0.5 text-lg">⚠️</div>
+                            <div>
+                                <h3 class="font-bold text-amber-900 text-xs uppercase tracking-wide mb-1">Oplach výsuvníku</h3>
+                                <p class="text-[11px] text-amber-800 leading-snug">
+                                    U trysek s průtokem nižším, než 0,05 l/s je uvažován minimální výpočtový průtok 0,05 l/s.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <div class="mt-auto p-4 border-t border-slate-300 bg-slate-50 text-center">
+                    <p class="text-[10px] text-slate-400">Data z tabulek Hunter Industries</p>
+                </div>
+            </aside>
+
+            <!-- HLAVNÍ OBSAH KROK 1 -->
+            <main class="flex-1 bg-slate-100 flex flex-col h-full overflow-hidden">
+                
+                <div class="flex-1 p-6 overflow-y-auto">
+                    <div class="max-w-6xl mx-auto">
+                        
+                        <div class="flex justify-between items-end mb-4">
+                            <h2 class="text-xl font-extrabold text-slate-800 tracking-tight" id="section-title">Sekce - Výpočet průtoku</h2>
+                            <button onclick="addNozzleRow()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md flex items-center gap-2 transition-all active:scale-95 transform hover:-translate-y-0.5 text-sm">
+                                <span>＋</span> <span id="add-btn-text">Přidat trysku</span>
+                            </button>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-md border border-slate-300 overflow-hidden mb-6">
+                            <div id="table-header-row" class="grid grid-cols-12 gap-3 p-3 border-b-2 border-slate-200 bg-slate-50 table-header items-center">
+                            <div class="col-span-5" id="th-col-1">Model trysky</div>
+                            <div class="col-span-3" id="th-col-2">Úhel výseče (°)</div>
+                            <div class="col-span-2 text-right px-2" id="th-col-3">Počet ks</div>
+                            <div class="col-span-2 text-right px-2">Průtok celkem</div>
+                            <div class="col-span-0 w-8"></div>
+                        </div>
+    
+                        <div id="nozzles-container" class="divide-y divide-slate-100"></div>
+    
+                        <div id="empty-state" class="p-10 text-center text-slate-400">
+                            <div class="text-4xl mb-2 opacity-30 grayscale">💦</div>
+                            <p class="text-sm font-medium" id="empty-state-text">Přidejte první položku do seznamu.</p>
+                        </div>
+                    </div>
+
+                <!-- FOOTER KROK 1 -->
+                <div class="bg-white border-t border-slate-300 p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-10">
+                    <div class="max-w-6xl mx-auto flex items-center justify-between gap-6">
+                        
+                        <div class="flex items-center gap-4">
+                            <div class="text-left">
+                                 <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wide">Prvků celkem</span>
+                                 <div class="text-xl font-bold text-slate-600" id="res-count">0 ks</div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 items-center">
+                            <div class="bg-blue-600 text-white rounded-xl px-5 py-3 shadow-lg shadow-blue-200/50 flex flex-col justify-center min-w-[180px] transform transition-transform hover:scale-[1.01]">
+                                <span class="block text-[10px] font-bold uppercase opacity-80 tracking-wider text-blue-100 mb-0.5">Požadovaný průtok</span>
+                                <div class="flex items-baseline gap-1.5">
+                                    <div class="text-3xl font-black tracking-tight leading-none" id="res-total-flow">0.00</div>
+                                    <div class="text-sm font-bold opacity-90" id="res-unit">l/s</div>
+                                </div>
+                            </div>
+
+                            <div class="pressure-box text-white rounded-xl px-5 py-3 shadow-lg flex flex-col justify-center min-w-[140px] transform transition-transform hover:scale-[1.01]">
+                                <span class="block text-[10px] font-bold uppercase opacity-60 tracking-wider text-slate-300 mb-0.5">Požadovaný tlak</span>
+                                <div class="flex items-baseline gap-1.5">
+                                    <div class="text-3xl font-black tracking-tight leading-none" id="res-pressure">-</div>
+                                    <div class="text-sm font-bold opacity-80" id="res-pressure-unit">bar</div>
+                                </div>
+                            </div>
+
+                            <button onclick="goToStep2()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg shadow-md flex items-center gap-2 transition-all active:scale-95 transform hover:-translate-y-0.5">
+                                Pokračovat na Krok 2 →
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+
+            </main>
+        </div>
+
+        <!-- ============================================================================ -->
+        <!-- KROK 2: VÝPOČET TLAKOVÝCH ZTRÁT -->
+        <!-- ============================================================================ -->
+        <div id="step-2-screen" class="hidden absolute inset-0 flex flex-row overflow-hidden bg-slate-50 shadow-2xl rounded-xl border border-slate-200">
+            
+            <!-- SIDEBAR KROK 2 -->
+            <aside class="w-80 bg-white border-r border-slate-300 flex flex-col overflow-y-auto z-0">
+                <div class="p-4 space-y-6">
+                    <div class="bg-indigo-50 border border-indigo-200 p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold text-indigo-900 text-xs uppercase tracking-wide mb-2 border-b border-indigo-200 pb-1">Koncový prvek</h3>
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-bold text-slate-700">TLAK NA POSTŘIKOVAČI</label>
+                                <span class="text-[10px] font-bold text-slate-500 bg-white px-1 py-0.5 rounded border border-slate-200">bar</span>
+                            </div>
+                            <input type="number" id="input-sprinkler-pressure" value="2.8" step="0.1" min="0" 
+                                   class="w-full rounded-lg text-lg p-2 text-right shadow-sm transition-all focus:ring-2 focus:ring-indigo-500 input-primary"
+                                   onchange="recalculateLosses()">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wide mb-2 border-b border-slate-200 pb-1 flex flex-col">
+                            <span>Ztráty převýšením</span>
+                            <span class="text-[10px] text-slate-500 font-normal normal-case">Celkové převýšení od hladiny vody k nejvyššímu místu závlahy</span>
+                        </h3>
+                        <div class="flex items-center gap-2">
+                             <input type="number" id="input-elevation" value="0" step="0.5" 
+                                    class="w-full rounded-lg text-lg p-2 text-right shadow-sm input-primary"
+                                    onchange="recalculateLosses()">
+                             <span class="text-xs font-bold text-slate-500">m</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl shadow-sm mt-4">
+                        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wide mb-2 border-b border-slate-200 pb-1">
+                            Koeficient kinematické viskozity
+                        </h3>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Teplota vody (°C) - ideálně nechte být jak je</label>
+                            <div class="flex gap-2 items-center">
+                                <input type="number" id="input-temperature" value="10" min="1" max="90"
+                                       class="w-full rounded-lg text-sm p-2 text-right shadow-sm input-primary"
+                                       onchange="recalculateLosses()">
+                                <span class="text-xs font-bold text-slate-500">°C</span>
+                            </div>
+                            <p class="text-[10px] text-slate-400 mt-1 leading-tight">
+                                Defaulně je nastaveno 10°C. Pokud nevíte, co tento koeficent ovlivňuje, neměňte jej!<br>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="border-t border-slate-200 pt-4">
+    <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wide mb-3">Místní ztráty (Tvarovky & Armatury)</h3>
+
+    <div class="flex flex-col gap-2 mb-3">
+        <label class="group relative flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all hover:bg-slate-50 border-blue-500 bg-blue-50/30 ring-1 ring-blue-500 shadow-sm" id="label-mode-simple">
+            <input type="radio" name="loss-mode" value="simple" class="mt-0.5 accent-blue-600 w-4 h-4" checked onchange="switchLossMode()">
+            <div>
+                <div class="text-xs font-bold text-slate-800">Zjednodušený odhad</div>
+                <div class="text-[10px] text-slate-500 leading-tight mt-0.5">Paušálně +30 % ke ztrátám třením. <br>(Doporučeno pro rychlý návrh)</div>
+            </div>
+        </label>
+
+        <label class="group relative flex items-start gap-3 p-3 rounded-lg border border-slate-200 cursor-pointer transition-all hover:bg-slate-50 hover:border-slate-300" id="label-mode-detailed">
+            <input type="radio" name="loss-mode" value="detailed" class="mt-0.5 accent-blue-600 w-4 h-4" onchange="switchLossMode()">
+            <div>
+                <div class="text-xs font-bold text-slate-800">Detailní výpočet</div>
+                <div class="text-[10px] text-slate-500 leading-tight mt-0.5">Konkrétní ventily a filtry + 15 % na tvarovky.</div>
+            </div>
+        </label>
+    </div>
+
+    <div id="detailed-settings" class="hidden space-y-3 bg-white p-3 rounded-xl border-l-4 border-l-blue-500 border-y border-r border-slate-200 shadow-sm mt-2 ml-1">
+        
+        <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-0.5 uppercase">Hlavní elmag. ventil</label>
+            <select id="select-master-valve" class="w-full text-xs rounded-md p-2 input-primary cursor-pointer" onchange="recalculateLosses()">
+                <option value="none">-- Žádný --</option>
+            </select>
+            <div id="master-valve-loss-display" class="text-right text-[10px] text-blue-700 font-bold font-mono mt-0.5 h-3"></div>
+        </div>
+
+        <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-0.5 uppercase">Sekční elmag. ventil</label>
+            <select id="select-section-valve" class="w-full text-xs rounded-md p-2 input-primary cursor-pointer" onchange="recalculateLosses()">
+                <option value="none">-- Žádný --</option>
+            </select>
+            <div id="section-valve-loss-display" class="text-right text-[10px] text-blue-700 font-bold font-mono mt-0.5 h-3"></div>
+        </div>
+
+        <div>
+            <label class="block text-[10px] font-bold text-slate-600 mb-0.5 uppercase">Filtr</label>
+            <select id="select-filter" class="w-full text-xs rounded-md p-2 input-primary cursor-pointer" onchange="recalculateLosses()">
+                <option value="none">-- Žádný --</option>
+            </select>
+            <div id="filter-loss-display" class="text-right text-[10px] text-blue-700 font-bold font-mono mt-0.5 h-3"></div>
+        </div>
+    </div>
+</div>
+
+                </div>
+                
+                <div class="mt-auto p-4 border-t border-slate-300 bg-slate-50 text-center">
+                    <button onclick="showStep(1)" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg text-sm mb-2">
+                        ← Zpět na Krok 1
+                    </button>
+                </div>
+            </aside>
+
+            <!-- HLAVNÍ OBSAH KROK 2 -->
+            <main class="flex-1 bg-slate-100 flex flex-col h-full overflow-hidden">
+                
+                <div class="flex-1 p-6 overflow-y-auto">
+                    <div class="max-w-6xl mx-auto">
+                        
+                        <h2 class="text-xl font-extrabold text-slate-800 tracking-tight mb-4">Výpočet tlakových ztrát v potrubí</h2>
+
+                        <!-- TABULKA ÚSEKŮ POTRUBÍ -->
+                        <div class="bg-white rounded-xl shadow-md border border-slate-300 overflow-hidden mb-6">
+                            <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                                <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">Úseky potrubí</h3>
+                                <button onclick="addPipeRow()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md flex items-center gap-2 transition-all active:scale-95 text-sm">
+                                    <span>＋</span> Přidat úsek
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-12 gap-3 p-3 border-b-2 border-slate-200 bg-slate-50 table-header items-center text-center">
+                                <div class="col-span-3 text-left">Materiál & dimenze</div>
+                                <div class="col-span-2">Délka (m)</div>
+                                <div class="col-span-2">Průtok (l/s)</div> <div class="col-span-2">Rychlost (m/s)</div>
+                                <div class="col-span-2">Ztráta (bar)</div>
+                                <div class="col-span-1 w-8"></div>
+                            </div>
+                            
+                            <div id="pipes-container" class="divide-y divide-slate-100"></div>
+                            
+                            <div id="pipes-empty-state" class="p-10 text-center text-slate-400">
+                                <div class="text-4xl mb-2 opacity-30">🔧</div>
+                                <p class="text-sm font-medium">Přidejte první úsek potrubí.</p>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- FOOTER KROK 2 -->
+                <div class="bg-white border-t border-slate-300 p-4 shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-10">
+                    <div class="max-w-6xl mx-auto flex items-center justify-between gap-6">
+                        
+                        <div class="grid grid-cols-4 gap-4 flex-1">
+                            <div class="text-center">
+                                <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wide">Ztráty třením</span>
+                                <div class="text-lg font-bold text-slate-700" id="res-friction-loss">0.00 bar</div>
+                            </div>
+                            <div class="text-center">
+                                <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wide">Místní ztráty</span>
+                                <div class="text-lg font-bold text-slate-700" id="res-local-loss">0.00 bar</div>
+                            </div>
+                            <div class="text-center">
+                                <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wide">Převýšení</span>
+                                <div class="text-lg font-bold text-slate-700" id="res-elevation-loss">0.00 bar</div>
+                            </div>
+                            <div class="text-center">
+                                <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wide">Tlak na postřikovači</span>
+                                <div class="text-lg font-bold text-slate-700" id="res-sprinkler-p">2.80 bar</div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 items-center">
+                            <div class="bg-blue-600 text-white rounded-xl px-5 py-3 shadow-lg shadow-blue-200/50 flex flex-col justify-center min-w-[200px]">
+                                <span class="block text-[10px] font-bold uppercase opacity-80 tracking-wider text-blue-100 mb-0.5">Celkový požadovaný tlak</span>
+                                <div class="flex items-baseline gap-1.5">
+                                    <div class="text-3xl font-black tracking-tight leading-none" id="res-total-pressure">0.00</div>
+                                    <div class="text-sm font-bold opacity-90">bar</div>
+                                </div>
+                            </div>
+
+                            <button onclick="goToStep3()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg shadow-md flex items-center gap-2 transition-all active:scale-95 transform hover:-translate-y-0.5">
+                                Pokračovat na Krok 3 →
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+
+            </main>
+        </div>
+
+<!-- ============================================================================ -->
+<!-- KROK 3: VÝBĚR ČERPADLA -->
+<!-- ============================================================================ -->
+<div id="step-3-screen" class="hidden absolute inset-0 flex flex-row overflow-hidden bg-slate-50 shadow-2xl rounded-xl border border-slate-200">
+    
+    <!-- SIDEBAR KROK 3 -->
+    <aside class="w-72 bg-white border-r border-slate-200 flex flex-col h-full z-20 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
+    
+    <div class="p-4 border-b border-slate-100 bg-slate-50/50 flex-none">
+        <h3 class="font-bold text-indigo-900 text-xs uppercase tracking-wide mb-3">Požadované parametry</h3>
+        
+        <div class="space-y-3">
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Požadovaný tlak</label>
+                <div class="flex relative">
+                    <input type="number" id="input-pressure" value="3.5" step="0.1" min="0"
+                           class="w-full rounded-l-lg text-sm py-1.5 px-2 text-right font-bold text-slate-700 border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none border-r-0">
+                    <select id="pump-unit-pressure" class="rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-xs font-bold text-slate-600 py-1 px-1 w-12 focus:ring-0 cursor-pointer" onchange="updatePumpUnits()">
+                        <option value="bar">bar</option>
+                        <option value="m">m</option>
+                        <option value="kPa">kPa</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Požadovaný průtok</label>
+                <div class="flex relative">
+                    <input type="number" id="input-flow" value="5" step="0.1" min="0"
+                           class="w-full rounded-l-lg text-sm py-1.5 px-2 text-right font-bold text-slate-700 border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none border-r-0">
+                    <select id="pump-unit-flow" class="rounded-r-lg border border-l-0 border-slate-300 bg-slate-100 text-xs font-bold text-slate-600 py-1 px-1 w-14 focus:ring-0 cursor-pointer" onchange="updatePumpUnits()">
+                        <option value="m3h">m³/h</option>
+                        <option value="ls">l/s</option>
+                        <option value="lmin">l/min</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onclick="calculatePumpSearch()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-sm text-xs uppercase tracking-wide transition-all active:scale-95 flex justify-center gap-2">
+                <span>🔍</span> Vyhledat čerpadla
+            </button>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
+        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wide mb-3 border-b border-slate-200 pb-1 sticky top-0 bg-white z-10">Filtry</h3>
+        <div id="filters-container" class="space-y-4">
+            </div>
+    </div>
+    
+    <div class="p-3 border-t border-slate-200 bg-slate-50 text-center flex-none">
+        <button onclick="showStep(2)" class="w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 font-bold py-2 px-3 rounded-lg text-xs transition-colors">
+            ← Zpět na Krok 2
+        </button>
+    </div>
+</aside>
+
+    <!-- HLAVNÍ OBSAH KROK 3 -->
+    <main class="flex-1 bg-slate-50 flex flex-col h-full overflow-hidden relative">
+    
+    <div id="tabs-header" class="flex space-x-1 border-b border-slate-200 bg-white px-4 pt-2 overflow-x-auto flex-none shadow-sm z-10 h-14 items-end">
+        </div>
+
+    <div id="pump-result-view" class="flex-1 flex flex-col lg:flex-row overflow-hidden relative opacity-0 transition-opacity duration-300 z-10">
+        
+        <div class="w-full lg:w-5/12 bg-white border-r border-slate-200 flex flex-col overflow-y-auto p-6 shadow-[4px_0_24px_rgba(0,0,0,0.01)] z-10">
+            
+            <div class="mb-6">
+                <div class="flex flex-wrap gap-2 mb-2" id="res-tags"></div>
+                <h2 id="res-name" class="text-2xl font-bold text-slate-900 leading-tight mb-1">-</h2>
+                <div class="text-xs text-slate-500 font-medium">
+                    Zdroje: <span id="res-sources" class="text-slate-700">-</span>
+                </div>
+            </div>
+
+            <div id="res-warning-vodovod" class="hidden mb-5 bg-amber-50 border-l-4 border-amber-500 p-3 rounded-r shadow-sm">
+                <div class="flex items-start">
+                    <div class="flex-shrink-0 text-amber-500 text-lg mr-3">⚠️</div>
+                    <div>
+                        <p class="text-xs font-bold text-amber-800 uppercase mb-0.5">Pouze pro vodovod</p>
+                        <p class="text-[11px] text-amber-700 leading-tight">Vyžaduje dostatečný přítlak na vstupu.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                    <span class="block text-[10px] uppercase text-slate-400 font-bold tracking-wider mb-0.5">Konstrukce</span>
+                    <span id="res-construction" class="text-sm font-bold text-slate-700">-</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                    <span class="block text-[10px] uppercase text-slate-400 font-bold tracking-wider mb-0.5">Napětí</span>
+                    <span id="res-voltage" class="text-sm font-bold text-slate-700">-</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                    <span class="block text-[10px] uppercase text-slate-400 font-bold tracking-wider mb-0.5">Frekvenční měnič</span>
+                    <span id="res-inverter" class="text-sm font-bold text-slate-700">-</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                    <span class="block text-[10px] uppercase text-slate-400 font-bold tracking-wider mb-0.5">Průměr čerpadla</span>
+                    <span id="res-size" class="text-sm font-bold text-slate-700">-</span>
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-white to-blue-50 p-5 rounded-xl border border-blue-100 shadow-sm mb-6 relative overflow-hidden group">
+                <div class="absolute top-0 right-0 bg-blue-500 w-16 h-16 rounded-full -mr-8 -mt-8 opacity-10 group-hover:opacity-20 transition-opacity"></div>
+                <p class="text-[10px] text-slate-500 uppercase font-bold tracking-wide mb-1">Skutečný výkon při zadaném průtoku</p>
+                <div class="flex items-baseline gap-2">
+                    <span id="res-actual" class="text-3xl font-black text-blue-700">-</span>
+                </div>
+                <div id="res-margin" class="text-xs font-medium text-green-600 mt-2 flex items-center gap-1 bg-green-50 w-fit px-2 py-1 rounded"></div>
+            </div>
+
+            <div class="mt-auto">
+                <a id="res-link" href="#" target="_blank" class="flex items-center justify-center gap-2 w-full bg-white border border-slate-300 hover:border-blue-600 hover:text-blue-600 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all shadow-sm hover:shadow-md group">
+                    <span>📄</span> Odkaz na E-shop
+                    <span class="group-hover:translate-x-1 transition-transform">→</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="w-full lg:w-7/12 bg-slate-50 p-4 flex flex-col relative">
+            <div id="pump-chart-container" class="bg-white rounded-xl shadow-sm border border-slate-200 flex-1 w-full h-full min-h-[300px] p-2">
+                <div id="plotly-chart" class="w-full h-full"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="msg-empty-3" class="absolute inset-0 flex flex-col items-center justify-center text-center bg-slate-50 z-0">
+        <div class="text-5xl mb-4 opacity-20 grayscale">🔍</div>
+        <h3 class="text-lg font-bold text-slate-600">Vyhledávání čerpadel</h3>
+        <p class="text-sm text-slate-400 mt-1">Upravte filtry nebo klikněte na Vyhledat</p>
+    </div>
+
+    <div id="msg-notfound-3" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center bg-slate-50 z-20">
+        <div class="text-5xl mb-4">❌</div>
+        <h3 class="text-lg font-bold text-slate-800">Žádné čerpadlo nenalezeno</h3>
+        <p class="text-sm text-slate-500 mt-2 max-w-md mx-auto">
+            Vašim požadavkům neodpovídá žádné čerpadlo v databázi.<br>
+            Zkuste snížit požadovaný tlak nebo vypnout některé filtry.
+        </p>
+    </div>
+
+</main>
+</div>
+
+    </div> <!-- Konec hlavního kontejneru -->
+
+</body>
+</html>
+
+<!-- ============================================================================ -->
+<!-- JAVASCRIPT - KOMPLETNÍ LOGIKA PRO VŠECHNY TŘI KROKY -->
+<!-- ============================================================================ -->
+<script>
+// ============================================================================
+// GLOBÁLNÍ PROMĚNNÉ A KONSTANTY
+// ============================================================================
+
+// Globální stav aplikace
+let CURRENT_STEP = 0; // 0 = welcome, 1 = průtok, 2 = ztráty, 3 = čerpadlo
+let STEP_COMPLETED = { 1: false, 2: false, 3: false };
+
+// Data přenášená mezi kroky
+let FLOW_DATA = {
+    totalFlow_m3h: 0,
+    totalFlow_ls: 0,
+    requiredPressure_bar: 0,
+    nozzleCount: 0
+};
+
+let LOSSES_DATA = {
+    totalHead_m: 0,
+    totalHead_bar: 0,
+    frictionLoss_bar: 0,
+    localLoss_bar: 0,
+    elevationLoss_bar: 0,
+    sprinklerPressure_bar: 0,
+    maxFlow_m3h: 0
+};
+
+// Krok 1: Kalkulátor průtoku - konstanty
+const MIN_FLOW_LMIN = 3.0; // Minimální průtok pro oplach (3 l/min = 0.05 l/s)
+let nozzleRowCounter = 0;
+
+// Krok 2: Výpočet ztrát - konstanty a globální objekty
+let pipeRowCounter = 0;
+let GLOBAL_CALC_RESULTS = {
+    frictionLoss_bar: 0,
+    localLoss_bar: 0,
+    elevationLoss_bar: 0,
+    sprinklerPressure_bar: 0,
+    totalHead_bar: 0,
+    totalHead_m: 0,
+    maxFlow_m3h: 0
+};
+
+// Krok 3: Výběr čerpadla - konstanty
+const PUMP_CONV_P = { bar: 10.197, m: 1, kPa: 101.97 };
+const PUMP_CONV_F = { m3h: 1, ls: 3.6, lmin: 0.06 }; // 1 l/min = 0.06 m³/h
+let CURRENT_PUMP_RESULTS = [];
+
+// ============================================================================
+// KROK 1: DATABÁZE TRYSEK (zkrácená verze - doplníte svoje data)
+// ============================================================================
+
+const MODES = {
+    SPRAY: {
+        label: "Rozprašovací trysky (SPRAY)",
+        pressure: 2.1,
+        db: {
+            "A-HE": {
+                label: "Trysky s nastavitelnou výsečí HUNTER - A",
+                items: {
+                    "4A": { label: "4A (Sv. Zelená)", data: { 0:0, 45: 0.48, 90: 0.83, 120: 1.25, 180: 1.60, 240: 2.59, 270: 2.75, 360: 2.98 } },
+                    "6A": { label: "6A (Sv. Modrá)", data: { 0:0, 45: 0.65, 90: 1.35, 120: 1.61, 180: 2.24, 240: 3.28, 270: 4.02, 360: 4.62 } },
+                    "8A": { label: "8A (Hnědá)", data: { 0:0, 45: 0.83, 90: 1.65, 120: 2.20, 180: 3.30, 240: 4.40, 270: 4.95, 360: 6.61 } },
+                    "10A": { label: "10A (Červená)", data: { 0:0, 45: 0.94, 90: 1.89, 120: 2.52, 180: 3.78, 240: 5.03, 270: 5.66, 360: 7.55 } },
+                    "12A": { label: "12A (Zelená)", data: { 0:0, 45: 1.23, 90: 2.46, 120: 3.28, 180: 4.92, 240: 6.56, 270: 7.38, 360: 9.84 } },
+                    "15A": { label: "15A (Černá)", data: { 0:0, 45: 1.79, 90: 3.57, 120: 4.76, 180: 7.14, 240: 9.52, 270: 10.71, 360: 14.28 } },
+                    "17A": { label: "17A (Šedá)", data: { 0:0, 45: 2.23, 90: 4.45, 120: 5.94, 180: 8.91, 240: 11.88, 270: 13.36, 360: 17.82 } }
+                }
+            },
+            "A-HE-SERIES": {
+        label: "Trysky s nastavitelnou výsečí HUNTER - A-HE (high efficiency)",
+        items: {
+            "8A-HE": { label: "8A-HE (Olivová)", data: { 0:0, 45: 0.53, 90: 1.06, 135: 1.57, 180: 2.08, 225: 2.60, 270: 3.11, 360: 4.15 } },
+            "10A-HE": { label: "10A-HE (Tm. Modrá)", data: { 0:0, 45: 0.84, 90: 1.67, 135: 2.46, 180: 3.24, 225: 4.05, 270: 4.85, 360: 6.47 } },
+            "12A-HE": { label: "12A-HE (Hnědá)", data: { 0:0, 45: 1.19, 90: 2.38, 135: 3.50, 180: 4.62, 225: 5.78, 270: 6.93, 360: 9.24 } },
+            "15A-HE": { label: "15A-HE (Černá)", data: { 0:0, 45: 1.82, 90: 3.63, 135: 5.36, 180: 7.08, 225: 8.85, 270: 10.62, 360: 14.16 } },
+            "17A-HE": { label: "17A-HE (Šedá)", data: { 0:0, 45: 2.35, 90: 4.69, 135: 6.81, 180: 8.93, 225: 11.17, 270: 13.40, 360: 17.87 } }
+                }
+            },
+            "STRIP-SERIES": {
+        label: "Obdélníkové trysky (Strip)",
+        items: {
+            "LCS-515": { label: "LCS-515 (Levý roh)", isStrip: true, flow: 2.50 },
+            "RCS-515": { label: "RCS-515 (Pravý roh)", isStrip: true, flow: 2.50 },
+            "SS-530": { label: "SS-530 (Side Strip)", isStrip: true, flow: 5.00 },
+            "ES-515": { label: "ES-515 (End Strip)", isStrip: true, flow: 2.50 },
+            "CS-530": { label: "CS-530 (Center Strip)", isStrip: true, flow: 5.00 },
+            "SS-918": { label: "SS-918 (Side Strip 2.7x5.5)", isStrip: true, flow: 6.50 }
+                }
+            }
+        }
+    },
+    ROTATOR: {
+        label: "MP Rotator",
+        pressure: 2.8,
+        db: {
+            "MP800": {
+                label: "MP Rotator 800",
+                items: {
+                    "MP 800 90°-210°": { label: "MP800 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 0.87, 180: 1.59, 210: 1.85 } },
+                    "MP 800 360°": { label: "MP800 (360°)", min: 360, max: 360, fixed: true, data: { 360: 2.95 } }
+                }
+            },
+            "MP815": {
+        label: "MP Rotator 815",
+        items: {
+            "MP 815 90°-210°": { label: "MP815 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 1.85, 180: 3.52, 210: 4.16 } },
+            "MP 815 210°-270°": { label: "MP815 (210-270°)", min: 210, max: 270, fixed: false, data: { 210: 4.19, 270: 5.30 } },
+            "MP 815 360°": { label: "MP815 (360°)", min: 360, max: 360, fixed: true, data: { 360: 7.08 } }
+        }
+    },
+    "MP820": {
+        label: "MP Rotator 820",
+        items: {
+            "MP 820 90°-210°": { label: "MP820 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 3.65, 180: 7.58, 210: 8.93 } },
+            "MP 820 210°-270°": { label: "MP820 (210-270°)", min: 210, max: 270, fixed: false, data: { 210: 8.93, 270: 11.35 } },
+            "MP 820 360°": { label: "MP820 (360°)", min: 360, max: 360, fixed: true, data: { 360: 14.99 } }
+        }
+    },
+    "MP1000": {
+        label: "MP Rotator 1000",
+        items: {
+            "MP 1000 CORNER 45°-105°": { label: "MP Corner (45-105°)", min: 45, max: 105, fixed: false, data: { 45: 0.70, 90: 1.44, 105: 1.70 } },
+            "MP 1000 90°-210°": { label: "MP1000 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 0.80, 180: 1.59, 210: 1.86 } },
+            "MP 1000 210°-270°": { label: "MP1000 (210-270°)", min: 210, max: 270, fixed: false, data: { 210: 1.86, 270: 2.39 } },
+            "MP 1000 360°": { label: "MP1000 (360°)", min: 360, max: 360, fixed: true, data: { 360: 3.18 } }
+        }
+    },
+    "MP2000": {
+        label: "MP Rotator 2000",
+        items: {
+            "MP 2000 90°-210°": { label: "MP2000 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 1.63, 180: 2.92, 210: 3.26 } },
+            "MP 2000 210°-270°": { label: "MP2000 (210-270°)", min: 210, max: 270, fixed: false, data: { 210: 3.26, 270: 4.17 } },
+            "MP 2000 360°": { label: "MP2000 (360°)", min: 360, max: 360, fixed: true, data: { 360: 5.61 } }
+        }
+    },
+    "MP3000": {
+        label: "MP Rotator 3000",
+        items: {
+            "MP 3000 90°-210°": { label: "MP3000 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 3.26, 180: 6.90, 210: 8.03 } },
+            "MP 3000 210°-270°": { label: "MP3000 (210-270°)", min: 210, max: 270, fixed: false, data: { 210: 8.03, 270: 10.35 } },
+            "MP 3000 360°": { label: "MP3000 (360°)", min: 360, max: 360, fixed: true, data: { 360: 13.80 } }
+        }
+    },
+    "MP3500": {
+        label: "MP Rotator 3500",
+        items: {
+            "MP 3500 90°-210°": { label: "MP3500 (90-210°)", min: 90, max: 210, fixed: false, data: { 90: 4.84, 180: 10.83, 210: 12.45 } }
+        }
+    },
+    "STRIPS": {
+        label: "Obdélníkové trysky (Strips)",
+        items: {
+            "MP LEFT": { label: "MP Left Strip", min: 0, max: 0, fixed: true, isStrip: true, flow: 0.72 },
+            "MP RIGHT": { label: "MP Right Strip", min: 0, max: 0, fixed: true, isStrip: true, flow: 0.72 },
+            "MP SIDE": { label: "MP Side Strip", min: 0, max: 0, fixed: true, isStrip: true, flow: 1.44 }
+                }
+            }
+        }
+    },
+    PGJ: {
+        label: "Hunter PGJ",
+        pressure: 2.8,
+        db: {
+            "PGJ": {
+                label: "PGJ Series",
+                items: {
+                    "#0.50": { label: "Tryska 0.50", isFixed: true, flow: 2.0 },
+                    "#0.75": { label: "Tryska 0.75", isFixed: true, flow: 3.0 },
+                    "#1.0": { label: "Tryska 1.0", isFixed: true, flow: 3.8 },
+                    "#1.5": { label: "Tryska 1.5", isFixed: true, flow: 6.0 },
+                    "#2.0": { label: "Tryska 2.0", isFixed: true, flow: 8.0 },
+                    "#2.5": { label: "Tryska 2.5", isFixed: true, flow: 9.8 },
+                    "#3.0": { label: "Tryska 3.0", isFixed: true, flow: 12.0 },
+                    "#4.0": { label: "Tryska 4.0", isFixed: true, flow: 15.7 }
+                }
+            }
+        }
+    },
+    PGP: {
+        label: "Hunter PGP Ultra / I-20",
+        pressure: 3.5,
+        db: {
+            "STANDARD-BLUE": {
+        label: "Základní sada trysek",
+        items: {
+            "#1.5": { label: "Tryska 1.5 (Modrá)", isFixed: true, flow: 6.3 },
+            "#2.0": { label: "Tryska 2.0 (Modrá)", isFixed: true, flow: 7.8 },
+            "#2.5": { label: "Tryska 2.5 (Modrá)", isFixed: true, flow: 9.7 },
+            "#3.0": { label: "Tryska 3.0 (Modrá)", isFixed: true, flow: 12.3 },
+            "#4.0": { label: "Tryska 4.0 (Modrá)", isFixed: true, flow: 16.2 },
+            "#5.0": { label: "Tryska 5.0 (Modrá)", isFixed: true, flow: 20.7 },
+            "#6.0": { label: "Tryska 6.0 (Modrá)", isFixed: true, flow: 24.5 },
+            "#8.0": { label: "Tryska 8.0 (Modrá)", isFixed: true, flow: 32.5 },
+            "#2.0 LA": { label: "Tryska 2.0 LA (Šedá)", isFixed: true, flow: 8.0 },
+            "#2.5 LA": { label: "Tryska 2.5 LA (Šedá)", isFixed: true, flow: 10.7 },
+            "#3.5 LA": { label: "Tryska 3.5 LA (Šedá)", isFixed: true, flow: 13.3 },
+            "#4.5 LA": { label: "Tryska 4.5 LA (Šedá)", isFixed: true, flow: 16.7 }
+        }
+    },
+    "HIGH-FLOW": {
+        label: "Trysky s velkým průtokem - rozšiřující sada",
+        items: {
+            "#10": { label: "Tryska 10 (Tm. zelená)", isFixed: true, flow: 36.3 },
+            "#13": { label: "Tryska 13 (Tm. zelená)", isFixed: true, flow: 43.5 },
+            "#6.0 LA": { label: "Tryska 6.0 LA (Šedá)", isFixed: true, flow: 21.8 },
+            "#8.0 LA": { label: "Tryska 8.0 LA (Šedá)", isFixed: true, flow: 29.3 }
+        }
+    },
+    "SHORT-RADIUS": {
+        label: "Trysky s krátkým dostřikem - rozšiřující sada",
+        items: {
+            "#0.50 SR": { label: "Tryska 0.50 SR (Černá)", isFixed: true, flow: 2.0 },
+            "#1.0 SR": { label: "Tryska 1.0 SR (Černá)", isFixed: true, flow: 3.8 },
+            "#2.0 SR": { label: "Tryska 2.0 SR (Černá)", isFixed: true, flow: 7.5 },
+            "#0.75 SR": { label: "Tryska 0.75 SR (Černá)", isFixed: true, flow: 2.8 },
+            "#1.5 SR": { label: "Tryska 1.5 SR (Černá)", isFixed: true, flow: 5.7 },
+            "#3.0 SR": { label: "Tryska 3.0 SR (Černá)", isFixed: true, flow: 11.2 }
+                }
+            }
+        }
+    },
+    I_25: {
+        label: "Hunter I-25",
+        pressure: 5.0,
+        db: {
+            "I-25": {
+                label: "I-25 Series",
+                items: {
+                    "#4": { label: "Tryska 4", isFixed: true, flow: 19.67 },
+                    "#5": { label: "Tryska 5", isFixed: true, flow: 21.5 },
+                    "#7": { label: "Tryska 7", isFixed: true, flow: 30.17 },
+                    "#8": { label: "Tryska 8", isFixed: true, flow: 37.83 },
+                    "#10": { label: "Tryska 10", isFixed: true, flow: 49.0 },
+                    "#13": { label: "Tryska 13", isFixed: true, flow: 51.17 },
+                    "#15": { label: "Tryska 15", isFixed: true, flow: 58.83 },
+                    "#18": { label: "Tryska 18", isFixed: true, flow: 65.17 },
+                    "#20": { label: "Tryska 20", isFixed: true, flow: 77.67, pressure: 5.5 },
+                    "#23": { label: "Tryska 23", isFixed: true, flow: 96.33, pressure: 5.5 },
+                    "#25": { label: "Tryska 25", isFixed: true, flow: 104.83, pressure: 5.5 },
+                    "#28": { label: "Tryska 28", isFixed: true, flow: 108.67, pressure: 5.5 }
+                }
+            }
+        }
+    },
+    DRIP_LINE: {
+        label: "Kapkovací potrubí",
+        pressure: 1.5,
+        isDrip: true,
+        defaultFlow: 2.1, // l/h
+        defaultSpacing: 30 // cm
+    },
+    DRIP_TAPE: {
+        label: "Kapkovací pásky",
+        pressure: 1.0,
+        isDrip: true,
+        defaultFlow: 1.5, // l/h
+        defaultSpacing: 20 // cm
+    }
+};
+
+
+// ============================================================================
+// KROK 2: DATABÁZE POTRUBÍ 
+// ============================================================================
+
+const PIPE_DATABASE = {
+    "PE-LD/ES (PN 4)": [
+        { label: "20 x 1,5 mm (PN 4)", od: 20, wall: 1.5 },
+        { label: "25 x 2,0 mm (PN 4)", od: 25, wall: 2.0 },
+        { label: "32 x 2,3 mm (PN 4)", od: 32, wall: 2.3 }
+    ],
+    "PE-LD/ES (PN 6)": [
+        { label: "25 x 2,3 mm (PN 6)", od: 25, wall: 2.3 },
+        { label: "32 x 3,0 mm (PN 6)", od: 32, wall: 3.0 },
+        { label: "40 x 3,7 mm (PN 6)", od: 40, wall: 3.7 },
+        { label: "50 x 4,6 mm (PN 6)", od: 50, wall: 4.6 },
+        { label: "63 x 5,8 mm (PN 6)", od: 63, wall: 5.8 }
+    ],
+    "IRIBLUE PE-LD (PN 6)": [
+        { label: "25 x 1,9 mm (PN 6)", od: 25, wall: 1.9 },
+        { label: "32 x 2,5 mm (PN 6)", od: 32, wall: 2.5 },
+        { label: "40 x 3,5 mm (PN 6)", od: 40, wall: 3.5 }
+    ],
+    "PE-LD/ES (PN 10)": [
+        { label: "25 x 2,7 mm (PN 10)", od: 25, wall: 2.7 },
+        { label: "32 x 3,4 mm (PN 10)", od: 32, wall: 3.4 },
+        { label: "40 x 4,2 mm (PN 10)", od: 40, wall: 4.2 },
+        { label: "50 x 5,2 mm (PN 10)", od: 50, wall: 5.2 },
+        { label: "63 x 6,5 mm (PN 10)", od: 63, wall: 6.5 }
+    ],
+    "PE-LD/ES SPORT (PN 10+)": [
+        { label: "50 x 5,6 mm (PN 10+)", od: 50, wall: 5.6 },
+        { label: "63 x 7,0 mm (PN 10+)", od: 63, wall: 7.0 }
+    ],
+    "PE-MD / PE-LLD (PN 12,5)": [
+        { label: "25 x 3,5 mm (PN 12,5)", od: 25, wall: 3.5 },
+        { label: "32 x 4,4 mm (PN 12,5)", od: 32, wall: 4.4 },
+        { label: "40 x 5,5 mm (PN 12,5)", od: 40, wall: 5.5 },
+        { label: "50 x 6,9 mm (PN 12,5)", od: 50, wall: 6.9 },
+        { label: "63 x 8,6 mm (PN 12,5)", od: 63, wall: 8.6 }
+    ],
+    "PE-HD (PE 80) PN 8": [
+        { label: "25 x 2,0 mm (PN 8)", od: 25, wall: 2.0 },
+        { label: "32 x 2,0 mm (PN 8)", od: 32, wall: 2.0 },
+        { label: "40 x 2,3 mm (PN 8)", od: 40, wall: 2.3 },
+        { label: "50 x 2,9 mm (PN 8)", od: 50, wall: 2.9 },
+        { label: "63 x 3,6 mm (PN 8)", od: 63, wall: 3.6 }
+    ],
+    "PE-HD (PE 80) PN 12,5": [
+        { label: "25 x 2,3 mm (PN 12,5)", od: 25, wall: 2.3 },
+        { label: "32 x 3,0 mm (PN 12,5)", od: 32, wall: 3.0 },
+        { label: "40 x 3,7 mm (PN 12,5)", od: 40, wall: 3.7 },
+        { label: "50 x 4,6 mm (PN 12,5)", od: 50, wall: 4.6 },
+        { label: "63 x 5,8 mm (PN 12,5)", od: 63, wall: 5.8 },
+        { label: "75 x 6,9 mm (PN 12,5)", od: 75, wall: 6.9 },
+        { label: "90 x 8,2 mm (PN 12,5)", od: 90, wall: 8.2 },
+        { label: "110 x 10,0 mm (PN 12,5)", od: 110, wall: 10.0 }
+    ],
+    "PE-HD (PE 100 RC) PN 10": [
+        { label: "25 x 1,8 mm (PN 10)", od: 25, wall: 1.8 },
+        { label: "32 x 2,0 mm (PN 10)", od: 32, wall: 2.0 },
+        { label: "40 x 2,4 mm (PN 10)", od: 40, wall: 2.4 },
+        { label: "50 x 3,0 mm (PN 10)", od: 50, wall: 3.0 },
+        { label: "63 x 3,8 mm (PN 10)", od: 63, wall: 3.8 },
+        { label: "75 x 4,5 mm (PN 10)", od: 75, wall: 4.5 },
+        { label: "90 x 5,4 mm (PN 10)", od: 90, wall: 5.4 },
+        { label: "110 x 6,6 mm (PN 10)", od: 110, wall: 6.6 }
+    ],
+    "PE-HD (PE 100 RC) PN 16": [
+        { label: "25 x 2,3 mm (PN 16)", od: 25, wall: 2.3 },
+        { label: "32 x 3,0 mm (PN 16)", od: 32, wall: 3.0 },
+        { label: "40 x 3,7 mm (PN 16)", od: 40, wall: 3.7 },
+        { label: "50 x 4,6 mm (PN 16)", od: 50, wall: 4.6 },
+        { label: "63 x 5,8 mm (PN 16)", od: 63, wall: 5.8 },
+        { label: "75 x 6,9 mm (PN 16)", od: 75, wall: 6.9 },
+        { label: "90 x 8,2 mm (PN 16)", od: 90, wall: 8.2 },
+        { label: "110 x 10,0 mm (PN 16)", od: 110, wall: 10.0 }
+    ],
+    "IRIMON QUICK JOINT QJ 20": [
+        { label: "20 x 1,7 mm (QJ 20)", od: 20, wall: 1.7 }  
+    ]
+};
+// ============================================================================
+// DATABÁZE VENTILŮ A FILTRŮ (Doplněno)
+// ============================================================================
+
+const VALVE_DATA = {
+    "PGV-100-1":   [[0.3, 0.08], [1.0, 0.11], [2.5, 0.13], [3.5, 0.16], [4.5, 0.23], [5.5, 0.43], [6.5, 0.62]],
+    "PGV-151-1.5": [[4.5, 0.20], [7.0, 0.21], [9.0, 0.25], [12.0, 0.27], [19.5, 0.47], [24.0, 0.65]],
+    "PGV-201-2":   [[4.5, 0.04], [12.0, 0.14], [19.5, 0.26], [24.0, 0.33], [30.0, 0.43], [37.5, 0.54]],
+    "ICV-101-1":   [[0.25, 0.14], [1.0, 0.17], [2.5, 0.20], [4.5, 0.20], [7.0, 0.62], [9.0, 1.39]],
+    "ICV-151-1.5": [[4.5, 0.10], [11.5, 0.15], [17.0, 0.26], [23.0, 0.46], [27.0, 0.65]],
+    "ICV-201-2":   [[9.0, 0.05], [13.5, 0.10], [23.0, 0.26], [34.0, 0.57]],
+    "ICV-301-3":   [[34.0, 0.16], [45.0, 0.29], [57.0, 0.47], [68.0, 0.69]]
+};
+
+const FILTER_KV = {
+    "FLC-34": 5.6, "FLC-1": 7.0, "FLE-54": 18.0, "FLE-64": 28.0, "FLF-2": 37.0,
+    "FF06-12": 2.8, "FF06-34": 5.5, "FF06-1": 6.3, "FF06-54": 9.5,
+    "F74CS-34": 9.0, "F74CS-1": 11.0, "F74CS-54": 13.0,
+    "F76S-1": 18.0, "F76S-54": 22.0, "F76S-64": 30.0, "F76S-2": 38.0
+};
+// ============================================================================
+// KROK 3: DATABÁZE ČERPADEL (Importovaná data)
+// ============================================================================
+
+// Proměnná, do které se data načtou
+let PUMP_DATABASE = [];
+
+// Surová data z Excelu/CSV (tento blok zkopírujte celý)
+const PUMP_CSV_DATA = `NÁZEV;TYP;KONSTRUKCE;PRŮMĚR ČERPADLA;NAPOJENÍ NA ZDROJ;;;;NAPĚTÍ;FREKVENČNÍ MĚNIČ;ODKAZ;průtok;tlak
+;;;;;;;;;;;[m3/hod];[m]
+GRUNDFOS SQ 2-55;ČERPADLO;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/222/95/830/3732;0,00;69,33
+;;;;;;;;;;;0,40;69,66
+;;;;;;;;;;;0,80;68,44
+;;;;;;;;;;;1,20;65,53
+;;;;;;;;;;;1,60;61,02
+;;;;;;;;;;;2,00;54,86
+;;;;;;;;;;;2,41;46,59
+;;;;;;;;;;;2,81;36,44
+;;;;;;;;;;;3,20;24,14
+;;;;;;;;;;;3,39;17,29
+SQ 2-70;ČERPADLO;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/222/95/1108/3733;0,00;90,80
+;;;;;;;;;;;0,40;91,04
+;;;;;;;;;;;0,80;89,51
+;;;;;;;;;;;1,20;86,02
+;;;;;;;;;;;1,60;80,65
+;;;;;;;;;;;2,00;73,31
+;;;;;;;;;;;2,41;63,39
+;;;;;;;;;;;2,81;51,05
+;;;;;;;;;;;3,20;35,81
+;;;;;;;;;;;3,42;25,66
+SQ 3-65;ČERPADLO;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/222/95/5258/10388;0,00;91,75
+;;;;;;;;;;;0,40;91,90
+;;;;;;;;;;;0,80;91,12
+;;;;;;;;;;;1,04;90,26
+;;;;;;;;;;;1,60;86,76
+;;;;;;;;;;;2,00;83,16
+;;;;;;;;;;;2,27;80,24
+;;;;;;;;;;;2,80;72,89
+;;;;;;;;;;;2,97;70,15
+;;;;;;;;;;;3,49;60,19
+;;;;;;;;;;;3,60;57,66
+;;;;;;;;;;;3,91;50,16
+;;;;;;;;;;;4,28;40,14
+;;;;;;;;;;;4,39;36,90
+3SKM100;ČERPADLO;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/222/840/4220/8720;0,00;55,47
+;;;;;;;;;;;0,36;50,07
+;;;;;;;;;;;0,50;47,90
+;;;;;;;;;;;1,00;39,98
+;;;;;;;;;;;1,50;32,80
+;;;;;;;;;;;1,68;30,07
+;;;;;;;;;;;2,12;22,87
+;;;;;;;;;;;2,27;20,10
+;;;;;;;;;;;2,83;10,10
+;;;;;;;;;;;2,99;7,08
+EUROJET;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/525/2801/6018;0,00;61,84
+;;;;;;;;;;;0,31;58,38
+;;;;;;;;;;;0,60;54,48
+;;;;;;;;;;;0,90;50,06
+;;;;;;;;;;;1,20;45,04
+;;;;;;;;;;;1,51;39,24
+;;;;;;;;;;;1,81;32,96
+;;;;;;;;;;;2,10;26,00
+;;;;;;;;;;;2,40;18,22
+;;;;;;;;;;;2,70;9,56
+;;;;;;;;;;;3,00;0,00
+4SKM100;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/696/3733/8032;0,31;57,52
+;;;;;;;;;;;0,50;52,43
+;;;;;;;;;;;0,75;46,76
+;;;;;;;;;;;0,92;43,46
+;;;;;;;;;;;1,01;40,98
+;;;;;;;;;;;1,13;37,08
+;;;;;;;;;;;1,41;29,91
+;;;;;;;;;;;1,51;27,31
+;;;;;;;;;;;1,76;21,11
+;;;;;;;;;;;1,81;19,96
+;;;;;;;;;;;2,21;10,00
+;;;;;;;;;;;2,41;4,93
+V4P-1014-2W;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/1594/8230/14328;0,00;92,61
+;;;;;;;;;;;0,32;90,47
+;;;;;;;;;;;0,55;88,86
+;;;;;;;;;;;0,77;87,17
+;;;;;;;;;;;0,98;85,29
+;;;;;;;;;;;1,37;81,02
+;;;;;;;;;;;1,64;77,13
+;;;;;;;;;;;2,00;69,76
+;;;;;;;;;;;2,38;60,61
+;;;;;;;;;;;2,66;53,09
+;;;;;;;;;;;2,88;45,91
+;;;;;;;;;;;3,00;42,09
+V4P-1020-2W;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/1594/8232/14330;0,00;138,09
+;;;;;;;;;;;0,28;137,26
+;;;;;;;;;;;0,57;135,38
+;;;;;;;;;;;0,88;131,72
+;;;;;;;;;;;1,22;126,38
+;;;;;;;;;;;1,49;120,62
+;;;;;;;;;;;1,83;110,98
+;;;;;;;;;;;2,18;98,42
+;;;;;;;;;;;2,53;83,35
+;;;;;;;;;;;2,77;71,53
+;;;;;;;;;;;3,00;59,72
+V4P-1814-2W;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/1594/8236/14334;0,00;92,86
+;;;;;;;;;;;0,84;89,95
+;;;;;;;;;;;1,61;87,18
+;;;;;;;;;;;2,42;81,74
+;;;;;;;;;;;3,12;74,83
+;;;;;;;;;;;3,67;67,47
+;;;;;;;;;;;4,07;61,13
+;;;;;;;;;;;4,67;49,86
+;;;;;;;;;;;5,48;31,28
+;;;;;;;;;;;6,02;19,67
+V4P-1010;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/697/3734/8033;0,00;68,68
+;;;;;;;;;;;0,50;65,90
+;;;;;;;;;;;1,00;63,93
+;;;;;;;;;;;1,25;62,42
+;;;;;;;;;;;1,50;60,10
+;;;;;;;;;;;1,81;55,41
+;;;;;;;;;;;2,00;51,85
+;;;;;;;;;;;2,09;50,13
+;;;;;;;;;;;2,50;41,60
+;;;;;;;;;;;2,57;40,07
+;;;;;;;;;;;2,97;30,06
+;;;;;;;;;;;3,00;29,44
+V4P-1809;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/697/3735/8034;0,00;58,97
+;;;;;;;;;;;0,50;57,46
+;;;;;;;;;;;1,00;56,08
+;;;;;;;;;;;1,50;54,83
+;;;;;;;;;;;2,00;53,11
+;;;;;;;;;;;2,50;50,47
+;;;;;;;;;;;3,00;47,51
+;;;;;;;;;;;3,50;43,94
+;;;;;;;;;;;4,00;38,99
+;;;;;;;;;;;4,50;32,39
+;;;;;;;;;;;4,66;30,06
+;;;;;;;;;;;5,00;25,61
+;;;;;;;;;;;5,39;20,01
+;;;;;;;;;;;5,50;18,42
+;;;;;;;;;;;5,99;10,00
+V4P-1814;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/1594/8236/14334;0,00;92,84
+;;;;;;;;;;;1,00;87,36
+;;;;;;;;;;;2,00;81,67
+;;;;;;;;;;;3,00;75,90
+;;;;;;;;;;;3,34;71,52
+;;;;;;;;;;;3,61;67,89
+;;;;;;;;;;;4,01;61,32
+;;;;;;;;;;;4,25;57,13
+;;;;;;;;;;;4,45;53,54
+;;;;;;;;;;;4,70;48,98
+;;;;;;;;;;;4,84;46,26
+;;;;;;;;;;;5,42;32,81
+;;;;;;;;;;;6,00;19,34
+V4P-1311;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/697/3736/8035;0,00;71,98
+;;;;;;;;;;;0,50;70,34
+;;;;;;;;;;;0,75;69,67
+;;;;;;;;;;;1,00;68,85
+;;;;;;;;;;;1,25;67,64
+;;;;;;;;;;;1,50;66,11
+;;;;;;;;;;;1,75;64,32
+;;;;;;;;;;;2,00;62,26
+;;;;;;;;;;;2,22;60,10
+;;;;;;;;;;;2,50;56,76
+;;;;;;;;;;;2,72;53,59
+;;;;;;;;;;;2,94;50,13
+;;;;;;;;;;;3,00;49,21
+;;;;;;;;;;;3,25;44,75
+;;;;;;;;;;;3,50;40,07
+;;;;;;;;;;;4,00;30,06
+;;;;;;;;;;;4,20;25,96
+V4P-4006;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/697/7002/12692;0,00;39,37
+;;;;;;;;;;;1,80;38,61
+;;;;;;;;;;;2,99;38,28
+;;;;;;;;;;;3,83;37,18
+;;;;;;;;;;;4,82;35,87
+;;;;;;;;;;;6,00;34,49
+;;;;;;;;;;;6,60;33,15
+;;;;;;;;;;;7,80;30,25
+;;;;;;;;;;;9,02;27,40
+;;;;;;;;;;;10,80;21,70
+;;;;;;;;;;;11,99;16,59
+V4P-6014 ;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/9/697/7004/12694;0,00;89,10
+;;;;;;;;;;;2,43;84,72
+;;;;;;;;;;;4,23;80,71
+;;;;;;;;;;;6,02;75,68
+;;;;;;;;;;;7,14;71,88
+;;;;;;;;;;;8,39;67,13
+;;;;;;;;;;;9,65;61,72
+;;;;;;;;;;;11,35;53,37
+;;;;;;;;;;;12,77;45,57
+;;;;;;;;;;;14,07;37,68
+;;;;;;;;;;;15,71;28,04
+V4P-3514;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/697/8238/14336;0,00;90,37
+;;;;;;;;;;;0,71;87,34
+;;;;;;;;;;;1,67;83,30
+;;;;;;;;;;;2,42;80,06
+;;;;;;;;;;;3,17;76,26
+;;;;;;;;;;;4,66;68,63
+;;;;;;;;;;;5,78;60,78
+;;;;;;;;;;;6,94;49,88
+;;;;;;;;;;;7,91;36,45
+;;;;;;;;;;;8,30;30,35
+;;;;;;;;;;;9,02;18,69
+V4P-8020;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/9/697/5532/10904;0,00;124,32
+;;;;;;;;;;;2,40;119,18
+;;;;;;;;;;;5,99;110,12
+;;;;;;;;;;;9,08;100,10
+;;;;;;;;;;;12,85;85,75
+;;;;;;;;;;;16,04;72,76
+;;;;;;;;;;;18,27;63,28
+;;;;;;;;;;;19,89;56,20
+;;;;;;;;;;;24,00;36,26
+V4S-3M12;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/698/3738/8037;0,00;75,66
+;;;;;;;;;;;0,50;72,08
+;;;;;;;;;;;0,94;68,87
+;;;;;;;;;;;1,00;68,44
+;;;;;;;;;;;1,34;65,94
+;;;;;;;;;;;1,80;62,68
+;;;;;;;;;;;2,00;61,17
+;;;;;;;;;;;2,50;56,86
+;;;;;;;;;;;2,76;54,17
+;;;;;;;;;;;3,00;51,21
+;;;;;;;;;;;3,33;46,41
+;;;;;;;;;;;3,50;43,53
+;;;;;;;;;;;4,00;32,31
+;;;;;;;;;;;4,21;27,51
+V4S-3M15;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/9/698/3739/8038;0,00;95,12
+;;;;;;;;;;;0,50;91,30
+;;;;;;;;;;;0,85;88,58
+;;;;;;;;;;;1,00;87,46
+;;;;;;;;;;;1,79;81,91
+;;;;;;;;;;;2,00;79,96
+;;;;;;;;;;;2,11;78,89
+;;;;;;;;;;;2,73;72,73
+;;;;;;;;;;;2,95;68,87
+;;;;;;;;;;;3,00;67,83
+;;;;;;;;;;;3,23;63,63
+;;;;;;;;;;;3,50;58,06
+;;;;;;;;;;;3,58;56,63
+;;;;;;;;;;;3,65;54,91
+;;;;;;;;;;;3,74;52,11
+;;;;;;;;;;;4,00;45,02
+;;;;;;;;;;;4,22;38,83
+PULSAR 40/50;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/529/8070/14128;0,00;54,36
+;;;;;;;;;;;0,50;53,85
+;;;;;;;;;;;1,01;52,91
+;;;;;;;;;;;1,50;51,20
+;;;;;;;;;;;2,01;48,51
+;;;;;;;;;;;2,53;44,74
+;;;;;;;;;;;3,05;40,04
+;;;;;;;;;;;3,51;35,11
+;;;;;;;;;;;3,91;30,44
+;;;;;;;;;;;4,33;25,00
+;;;;;;;;;;;4,79;18,85
+PULSAR 40/80;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/529/8072/14130;0,00;58,79
+;;;;;;;;;;;0,51;58,50
+;;;;;;;;;;;1,01;57,87
+;;;;;;;;;;;1,51;56,78
+;;;;;;;;;;;2,01;55,11
+;;;;;;;;;;;2,50;53,22
+;;;;;;;;;;;3,24;49,69
+;;;;;;;;;;;4,23;43,54
+;;;;;;;;;;;5,14;36,79
+;;;;;;;;;;;6,01;29,31
+;;;;;;;;;;;6,65;22,78
+;;;;;;;;;;;7,16;16,96
+PULSAR 50/80;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/529/8074/14132;0,00;70,81
+;;;;;;;;;;;0,50;70,13
+;;;;;;;;;;;1,30;68,09
+;;;;;;;;;;;2,13;64,42
+;;;;;;;;;;;2,87;60,37
+;;;;;;;;;;;3,46;56,36
+;;;;;;;;;;;4,20;50,67
+;;;;;;;;;;;5,01;43,70
+;;;;;;;;;;;5,55;38,53
+;;;;;;;;;;;6,22;31,55
+;;;;;;;;;;;6,82;24,98
+;;;;;;;;;;;7,17;21,05
+PULSAR 50/80;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/73/529/8076/14134;0,00;70,81
+;;;;;;;;;;;0,50;70,13
+;;;;;;;;;;;1,30;68,09
+;;;;;;;;;;;2,13;64,42
+;;;;;;;;;;;2,87;60,37
+;;;;;;;;;;;3,46;56,36
+;;;;;;;;;;;4,20;50,67
+;;;;;;;;;;;5,01;43,70
+;;;;;;;;;;;5,55;38,53
+;;;;;;;;;;;6,22;31,55
+;;;;;;;;;;;6,82;24,98
+;;;;;;;;;;;7,17;21,05
+FROG 3-10S;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/699/6486/12070;0,00;58,70
+;;;;;;;;;;;0,50;54,99
+;;;;;;;;;;;1,00;51,35
+;;;;;;;;;;;1,21;49,89
+;;;;;;;;;;;1,51;47,12
+;;;;;;;;;;;2,01;42,51
+;;;;;;;;;;;2,29;39,90
+;;;;;;;;;;;2,51;37,58
+;;;;;;;;;;;3,01;31,44
+;;;;;;;;;;;3,14;29,93
+;;;;;;;;;;;3,52;25,26
+;;;;;;;;;;;3,93;19,96
+;;;;;;;;;;;4,02;18,77
+;;;;;;;;;;;4,52;12,16
+;;;;;;;;;;;4,68;10,00
+;;;;;;;;;;;4,82;8,12
+FROG 5-12S;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/699/6488/12072;0,00;51,42
+;;;;;;;;;;;0,57;49,69
+;;;;;;;;;;;1,00;48,36
+;;;;;;;;;;;2,00;45,15
+;;;;;;;;;;;3,00;41,28
+;;;;;;;;;;;3,34;39,80
+;;;;;;;;;;;4,00;36,66
+;;;;;;;;;;;5,01;31,63
+;;;;;;;;;;;5,35;29,75
+;;;;;;;;;;;6,00;25,83
+;;;;;;;;;;;7,01;20,06
+;;;;;;;;;;;7,44;17,32
+;;;;;;;;;;;8,01;13,65
+;;;;;;;;;;;8,40;11,03
+FROG 5-15S;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/699/6490/12074;0,00;62,99
+;;;;;;;;;;;0,54;61,49
+;;;;;;;;;;;1,00;59,99
+;;;;;;;;;;;1,18;59,33
+;;;;;;;;;;;2,00;56,04
+;;;;;;;;;;;3,01;51,60
+;;;;;;;;;;;3,40;49,57
+;;;;;;;;;;;4,01;45,96
+;;;;;;;;;;;4,50;42,80
+;;;;;;;;;;;4,95;39,60
+;;;;;;;;;;;5,51;35,32
+;;;;;;;;;;;6,01;31,60
+;;;;;;;;;;;6,56;27,64
+;;;;;;;;;;;7,02;24,37
+;;;;;;;;;;;7,61;19,90
+;;;;;;;;;;;8,02;16,81
+;;;;;;;;;;;8,41;13,85
+FROG 5-20S;ČERPADLO;PONORNÉ;"5""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/73/699/6492/12076;0,00;75,10
+;;;;;;;;;;;1,00;71,14
+;;;;;;;;;;;1,58;68,50
+;;;;;;;;;;;2,01;66,50
+;;;;;;;;;;;2,54;63,83
+;;;;;;;;;;;3,01;60,74
+;;;;;;;;;;;3,31;58,75
+;;;;;;;;;;;4,01;54,04
+;;;;;;;;;;;4,70;49,01
+;;;;;;;;;;;5,02;46,65
+;;;;;;;;;;;5,92;39,26
+;;;;;;;;;;;6,02;38,40
+;;;;;;;;;;;6,49;34,23
+;;;;;;;;;;;6,99;29,50
+;;;;;;;;;;;7,49;24,78
+;;;;;;;;;;;8,02;19,74
+;;;;;;;;;;;8,53;14,81
+SQE 2-55;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/1109/3545;0,00;69,32
+;;;;;;;;;;;0,40;67,86
+;;;;;;;;;;;0,79;65,90
+;;;;;;;;;;;1,20;63,34
+;;;;;;;;;;;1,60;60,31
+;;;;;;;;;;;1,79;58,48
+;;;;;;;;;;;1,99;55,76
+;;;;;;;;;;;2,21;52,09
+;;;;;;;;;;;2,40;48,32
+;;;;;;;;;;;2,60;43,58
+;;;;;;;;;;;2,80;38,23
+;;;;;;;;;;;3,02;31,31
+;;;;;;;;;;;3,19;25,04
+;;;;;;;;;;;3,32;20,00
+;;;;;;;;;;;3,38;17,29
+SQE 3-65;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/625/2354;0,00;91,75
+;;;;;;;;;;;0,40;91,90
+;;;;;;;;;;;0,80;91,12
+;;;;;;;;;;;1,04;90,26
+;;;;;;;;;;;1,20;89,44
+;;;;;;;;;;;1,60;86,76
+;;;;;;;;;;;2,00;83,16
+;;;;;;;;;;;2,27;80,24
+;;;;;;;;;;;2,40;78,60
+;;;;;;;;;;;2,80;72,89
+;;;;;;;;;;;2,97;70,15
+;;;;;;;;;;;3,20;65,93
+;;;;;;;;;;;3,49;60,19
+;;;;;;;;;;;3,60;57,66
+;;;;;;;;;;;3,91;50,16
+;;;;;;;;;;;4,00;47,87
+;;;;;;;;;;;4,28;40,14
+;;;;;;;;;;;4,39;36,90
+SQE 5-70;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/1110/2355;0,00;106,31
+;;;;;;;;;;;1,00;102,32
+;;;;;;;;;;;1,58;100,00
+;;;;;;;;;;;2,00;98,13
+;;;;;;;;;;;3,00;92,50
+;;;;;;;;;;;3,35;90,00
+;;;;;;;;;;;4,00;84,58
+;;;;;;;;;;;4,43;80,00
+;;;;;;;;;;;5,00;73,08
+;;;;;;;;;;;5,23;70,00
+;;;;;;;;;;;5,65;63,85
+;;;;;;;;;;;6,00;58,17
+;;;;;;;;;;;6,45;50,00
+;;;;;;;;;;;6,92;40,00
+;;;;;;;;;;;7,32;30,00
+;;;;;;;;;;;7,48;25,69
+SQE 2-70;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/4376/8986;0,00;86,74
+;;;;;;;;;;;0,12;86,74
+;;;;;;;;;;;0,37;86,45
+;;;;;;;;;;;0,53;86,23
+;;;;;;;;;;;0,79;85,00
+;;;;;;;;;;;1,00;84,00
+;;;;;;;;;;;1,42;80,10
+;;;;;;;;;;;1,57;78,13
+;;;;;;;;;;;1,86;73,58
+;;;;;;;;;;;2,01;71,05
+;;;;;;;;;;;2,29;64,69
+;;;;;;;;;;;2,51;59,82
+;;;;;;;;;;;3,00;43,16
+SQE 2-85;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/4378/8990;0,00;109,43
+;;;;;;;;;;;0,52;109,00
+;;;;;;;;;;;0,68;107,72
+;;;;;;;;;;;1,01;104,96
+;;;;;;;;;;;1,43;99,47
+;;;;;;;;;;;1,68;95,12
+;;;;;;;;;;;2,00;88,94
+;;;;;;;;;;;2,49;74,11
+;;;;;;;;;;;3,00;54,27
+SQE 2-115;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/4380/8992;0,00;154,44
+;;;;;;;;;;;0,25;154,01
+;;;;;;;;;;;0,53;153,58
+;;;;;;;;;;;1,00;150,03
+;;;;;;;;;;;1,51;141,69
+;;;;;;;;;;;2,01;128,60
+;;;;;;;;;;;2,51;108,54
+;;;;;;;;;;;3,00;79,80
+SQE 3-105;AUTOMATICKÁ VODÁRNA;PONORNÉ;"3""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/526/4382/8994;0,00;146,39
+;;;;;;;;;;;0,56;145,74
+;;;;;;;;;;;0,94;144,38
+;;;;;;;;;;;1,49;139,92
+;;;;;;;;;;;2,04;133,34
+;;;;;;;;;;;2,53;124,35
+;;;;;;;;;;;3,01;112,77
+;;;;;;;;;;;3,40;100,02
+;;;;;;;;;;;3,59;93,06
+;;;;;;;;;;;4,00;77,11
+VS 3-65 PWM;AUTOMATICKÁ VODÁRNA;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/1728/3526/7693;0,00;97,15
+;;;;;;;;;;;0,50;93,17
+;;;;;;;;;;;1,00;89,18
+;;;;;;;;;;;1,50;85,36
+;;;;;;;;;;;2,00;81,57
+;;;;;;;;;;;2,25;79,22
+;;;;;;;;;;;2,50;76,45
+;;;;;;;;;;;2,72;73,53
+;;;;;;;;;;;2,95;70,02
+;;;;;;;;;;;3,23;64,94
+;;;;;;;;;;;3,35;62,54
+;;;;;;;;;;;3,46;60,02
+;;;;;;;;;;;3,50;59,13
+;;;;;;;;;;;3,70;54,27
+;;;;;;;;;;;3,85;50,02
+;;;;;;;;;;;4,11;42,91
+;;;;;;;;;;;4,24;38,95
+;;;;;;;;;;;4,40;34,49
+ESYBOX DIVER;AUTOMATICKÁ VODÁRNA;PONORNÉ;"7""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/1726/7414/13374;0,00;54,05
+;;;;;;;;;;;3,42;54,05
+;;;;;;;;;;;3,49;53,80
+;;;;;;;;;;;3,55;53,40
+;;;;;;;;;;;3,62;52,85
+;;;;;;;;;;;3,68;52,17
+;;;;;;;;;;;7,15;0,00
+DIVERTRON 650;AUTOMATICKÁ VODÁRNA;PONORNÉ;"6""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/140/8020/14072;0,00;29,74
+;;;;;;;;;;;0,54;29,11
+;;;;;;;;;;;1,12;27,97
+;;;;;;;;;;;1,69;26,44
+;;;;;;;;;;;2,05;25,12
+;;;;;;;;;;;2,75;21,58
+;;;;;;;;;;;3,22;18,62
+;;;;;;;;;;;3,92;13,92
+;;;;;;;;;;;5,00;6,01
+;;;;;;;;;;;5,63;0,95
+DIVERTRON 900;AUTOMATICKÁ VODÁRNA;PONORNÉ;"6""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/140/8018/14070;0,00;45,10
+;;;;;;;;;;;0,46;43,85
+;;;;;;;;;;;0,93;42,19
+;;;;;;;;;;;1,52;39,80
+;;;;;;;;;;;2,07;36,94
+;;;;;;;;;;;2,38;34,84
+;;;;;;;;;;;2,95;30,22
+;;;;;;;;;;;3,57;24,39
+;;;;;;;;;;;4,46;14,59
+;;;;;;;;;;;5,27;5,14
+;;;;;;;;;;;5,61;0,77
+DTRON 35/120;AUTOMATICKÁ VODÁRNA;PONORNÉ;"7""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/1242/8002/14054;0,00;38,52
+;;;;;;;;;;;0,50;38,89
+;;;;;;;;;;;1,01;38,27
+;;;;;;;;;;;1,87;34,52
+;;;;;;;;;;;3,79;25,21
+;;;;;;;;;;;4,83;20,14
+;;;;;;;;;;;5,48;15,77
+;;;;;;;;;;;6,53;7,91
+;;;;;;;;;;;7,50;0,64
+SBA 3-45;AUTOMATICKÁ VODÁRNA;PONORNÉ;"6""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/640/8078/14136;0,00;43,05
+;;;;;;;;;;;0,40;41,85
+;;;;;;;;;;;0,89;40,11
+;;;;;;;;;;;1,37;38,08
+;;;;;;;;;;;1,85;35,68
+;;;;;;;;;;;2,25;33,29
+;;;;;;;;;;;2,61;30,91
+;;;;;;;;;;;3,06;27,59
+;;;;;;;;;;;3,42;25,00
+;;;;;;;;;;;3,83;21,77
+;;;;;;;;;;;4,32;17,82
+;;;;;;;;;;;4,66;15,00
+;;;;;;;;;;;4,86;13,34
+;;;;;;;;;;;5,16;10,77
+;;;;;;;;;;;5,42;8,42
+;;;;;;;;;;;5,80;5,00
+;;;;;;;;;;;6,11;2,08
+;;;;;;;;;;;6,33;0,00
+SBA 3-35A;AUTOMATICKÁ VODÁRNA;PONORNÉ;"6""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/640/8080/14138;0,00;38,64
+;;;;;;;;;;;0,90;37,56
+;;;;;;;;;;;1,45;36,29
+;;;;;;;;;;;1,80;35,24
+;;;;;;;;;;;2,20;33,45
+;;;;;;;;;;;2,41;32,28
+;;;;;;;;;;;2,93;29,36
+;;;;;;;;;;;3,44;25,75
+;;;;;;;;;;;4,10;20,66
+;;;;;;;;;;;4,51;17,09
+;;;;;;;;;;;5,10;11,73
+;;;;;;;;;;;5,57;6,59
+;;;;;;;;;;;6,02;0,80
+EUROINOX 40/80;AUTOMATICKÁ VODÁRNA;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/98/3165/7049;0,00;59,23
+;;;;;;;;;;;0,56;58,70
+;;;;;;;;;;;1,00;57,98
+;;;;;;;;;;;1,56;56,64
+;;;;;;;;;;;1,97;55,33
+;;;;;;;;;;;2,50;53,24
+;;;;;;;;;;;2,97;50,88
+;;;;;;;;;;;3,56;47,22
+;;;;;;;;;;;3,95;45,05
+;;;;;;;;;;;4,40;42,12
+;;;;;;;;;;;4,94;38,33
+;;;;;;;;;;;5,54;33,49
+;;;;;;;;;;;5,94;29,84
+;;;;;;;;;;;6,47;24,39
+;;;;;;;;;;;6,85;20,00
+;;;;;;;;;;;7,11;16,53
+JETINOX 132;AUTOMATICKÁ VODÁRNA;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/98/3164/7048;0,02;47,94
+;;;;;;;;;;;0,50;45,46
+;;;;;;;;;;;1,00;43,35
+;;;;;;;;;;;2,00;39,26
+;;;;;;;;;;;2,49;37,37
+;;;;;;;;;;;3,49;33,20
+;;;;;;;;;;;3,98;31,11
+;;;;;;;;;;;4,65;27,62
+;;;;;;;;;;;4,82;26,19
+;;;;;;;;;;;4,88;23,32
+;;;;;;;;;;;5,02;15,00
+;;;;;;;;;;;5,32;5,00
+;;;;;;;;;;;5,38;3,48
+ESYBOX;POSILOVACÍ ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/1732/8026/14078;0,00;59,62
+;;;;;;;;;;;1,78;59,62
+;;;;;;;;;;;2,35;57,07
+;;;;;;;;;;;2,82;54,28
+;;;;;;;;;;;3,29;50,99
+;;;;;;;;;;;3,66;47,88
+;;;;;;;;;;;4,25;41,97
+;;;;;;;;;;;4,90;34,49
+;;;;;;;;;;;5,72;24,45
+;;;;;;;;;;;6,57;13,20
+;;;;;;;;;;;7,38;2,00
+SCALA1 SYSTEM 3-45;AUTOMATICKÁ VODÁRNA;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/527/7590/13548;0,00;46,07
+;;;;;;;;;;;0,08;45,65
+;;;;;;;;;;;0,40;44,50
+;;;;;;;;;;;0,60;43,93
+;;;;;;;;;;;0,98;42,75
+;;;;;;;;;;;1,36;41,12
+;;;;;;;;;;;1,73;39,14
+;;;;;;;;;;;2,03;37,17
+;;;;;;;;;;;2,41;34,39
+;;;;;;;;;;;2,77;31,43
+;;;;;;;;;;;2,97;29,70
+;;;;;;;;;;;3,33;26,36
+;;;;;;;;;;;3,48;24,80
+;;;;;;;;;;;3,77;21,73
+;;;;;;;;;;;4,03;18,62
+;;;;;;;;;;;4,23;15,69
+;;;;;;;;;;;4,42;12,60
+;;;;;;;;;;;4,61;8,98
+;;;;;;;;;;;4,80;4,61
+;;;;;;;;;;;4,81;0,00
+LEO LDW-6-55-1100E;AUTOMATICKÁ VODÁRNA;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/1240/8476/14596;0,00;58,54
+;;;;;;;;;;;1,00;55,67
+;;;;;;;;;;;1,84;52,29
+;;;;;;;;;;;2,53;48,65
+;;;;;;;;;;;3,12;44,76
+;;;;;;;;;;;3,74;38,25
+;;;;;;;;;;;4,48;28,74
+;;;;;;;;;;;5,01;20,34
+;;;;;;;;;;;6,07;2,49
+LEO 5ACSm100S;AUTOMATICKÁ VODÁRNA;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/74/1630/8806/14956;0,01;55,64
+;;;;;;;;;;;0,43;54,69
+;;;;;;;;;;;0,79;53,88
+;;;;;;;;;;;1,18;52,61
+;;;;;;;;;;;1,60;50,63
+;;;;;;;;;;;1,99;48,28
+;;;;;;;;;;;2,38;45,43
+;;;;;;;;;;;2,85;41,60
+;;;;;;;;;;;3,31;37,92
+;;;;;;;;;;;3,71;34,21
+;;;;;;;;;;;4,16;30,02
+;;;;;;;;;;;4,62;24,65
+;;;;;;;;;;;5,10;18,93
+;;;;;;;;;;;5,56;13,58
+;;;;;;;;;;;5,99;8,03
+E-DEEP 650;AUTOMATICKÁ VODÁRNA;PONORNÉ;"6""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/1000/8996/15150;0,00;29,06
+;;;;;;;;;;;0,48;28,21
+;;;;;;;;;;;1,00;27,27
+;;;;;;;;;;;1,49;26,11
+;;;;;;;;;;;1,89;24,49
+;;;;;;;;;;;2,45;21,82
+;;;;;;;;;;;2,87;19,57
+;;;;;;;;;;;3,43;16,14
+;;;;;;;;;;;3,98;12,41
+;;;;;;;;;;;4,56;8,57
+;;;;;;;;;;;4,79;7,00
+E-DEEP 900;AUTOMATICKÁ VODÁRNA;PONORNÉ;"6""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/1000/8818/14970;0,00;44,80
+;;;;;;;;;;;0,58;43,05
+;;;;;;;;;;;1,14;41,11
+;;;;;;;;;;;1,52;39,42
+;;;;;;;;;;;1,88;37,49
+;;;;;;;;;;;2,23;35,35
+;;;;;;;;;;;2,58;33,08
+;;;;;;;;;;;2,88;31,07
+;;;;;;;;;;;3,13;29,16
+;;;;;;;;;;;3,50;26,25
+;;;;;;;;;;;3,77;23,80
+;;;;;;;;;;;4,03;21,45
+;;;;;;;;;;;4,30;18,75
+;;;;;;;;;;;4,59;15,81
+;;;;;;;;;;;4,79;13,63
+HYDROBOX 900;POSILOVACÍ ČERPADLO;HORIZONTÁLNÍ;;;;;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/1732/9428/15740;0,00;51,59
+;;;;;;;;;;;0,24;51,08
+;;;;;;;;;;;0,47;50,26
+;;;;;;;;;;;0,75;49,13
+;;;;;;;;;;;1,11;47,31
+;;;;;;;;;;;1,35;45,94
+;;;;;;;;;;;1,83;42,54
+;;;;;;;;;;;2,26;39,26
+;;;;;;;;;;;2,61;36,30
+;;;;;;;;;;;2,88;33,96
+;;;;;;;;;;;3,08;31,95
+;;;;;;;;;;;3,44;28,04
+;;;;;;;;;;;3,82;23,74
+;;;;;;;;;;;4,19;18,92
+;;;;;;;;;;;4,35;16,67
+;;;;;;;;;;;4,69;11,27
+;;;;;;;;;;;4,82;9,05
+PHF PICOLA;POSILOVACÍ ČERPADLO;HORIZONTÁLNÍ;;;;;;230V;ANO;https://maloobchod.irimon.cz/katalog/75/1732/9426/15738;0,00;44,81
+;;;;;;;;;;;0,55;41,49
+;;;;;;;;;;;0,87;39,47
+;;;;;;;;;;;1,43;35,84
+;;;;;;;;;;;1,79;33,28
+;;;;;;;;;;;1,95;32,11
+;;;;;;;;;;;2,32;29,33
+;;;;;;;;;;;2,66;26,63
+;;;;;;;;;;;3,03;23,40
+;;;;;;;;;;;3,27;21,24
+;;;;;;;;;;;3,57;18,26
+;;;;;;;;;;;3,72;16,74
+;;;;;;;;;;;3,97;13,93
+;;;;;;;;;;;4,23;10,81
+;;;;;;;;;;;4,47;7,64
+;;;;;;;;;;;4,64;5,43
+;;;;;;;;;;;4,94;1,27
+;;;;;;;;;;;5,02;0,00
+ECORAIN RWS 3;POSILOVACÍ ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;ANO;https://maloobchod.irimon.cz/katalog/444/1460/9430/15742;0,00;48,09
+;;;;;;;;;;;0,21;47,36
+;;;;;;;;;;;0,44;46,55
+;;;;;;;;;;;0,83;45,06
+;;;;;;;;;;;1,22;43,27
+;;;;;;;;;;;1,49;41,82
+;;;;;;;;;;;1,94;39,06
+;;;;;;;;;;;2,37;36,36
+;;;;;;;;;;;2,78;33,82
+;;;;;;;;;;;2,99;32,44
+;;;;;;;;;;;3,38;29,38
+;;;;;;;;;;;3,58;27,77
+;;;;;;;;;;;3,74;26,39
+;;;;;;;;;;;4,11;23,14
+;;;;;;;;;;;4,31;21,29
+;;;;;;;;;;;4,68;17,36
+;;;;;;;;;;;4,81;15,98
+CC5;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/1250/2366/5474;0,00;5,20
+;;;;;;;;;;;0,34;4,76
+;;;;;;;;;;;1,31;3,67
+;;;;;;;;;;;2,22;2,80
+;;;;;;;;;;;3,12;2,11
+;;;;;;;;;;;4,04;1,42
+;;;;;;;;;;;5,00;0,73
+;;;;;;;;;;;6,03;0,00
+CC7;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/1250/2368/5475;0,00;7,42
+;;;;;;;;;;;1,04;6,59
+;;;;;;;;;;;2,02;5,88
+;;;;;;;;;;;3,02;5,21
+;;;;;;;;;;;4,04;4,57
+;;;;;;;;;;;5,00;3,97
+;;;;;;;;;;;6,31;3,16
+;;;;;;;;;;;7,98;2,01
+;;;;;;;;;;;9,05;1,08
+;;;;;;;;;;;10,08;0,00
+CC9;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/1250/2724/5928;0,00;9,52
+;;;;;;;;;;;2,02;8,88
+;;;;;;;;;;;4,04;8,06
+;;;;;;;;;;;6,03;7,05
+;;;;;;;;;;;7,70;6,00
+;;;;;;;;;;;8,59;5,31
+;;;;;;;;;;;10,08;4,33
+;;;;;;;;;;;12,10;3,00
+;;;;;;;;;;;13,08;2,27
+;;;;;;;;;;;14,07;1,26
+;;;;;;;;;;;14,78;0,15
+VERTY NOVA 200;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/282/2765/5980;0,00;6,61
+;;;;;;;;;;;1,01;6,30
+;;;;;;;;;;;1,51;6,09
+;;;;;;;;;;;3,43;5,12
+;;;;;;;;;;;4,79;4,16
+;;;;;;;;;;;5,32;3,60
+;;;;;;;;;;;6,12;2,55
+;;;;;;;;;;;6,68;1,74
+;;;;;;;;;;;7,53;0,10
+VERTY NOVA 400;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/282/2759/5973;0,00;9,03
+;;;;;;;;;;;0,67;8,85
+;;;;;;;;;;;2,70;8,13
+;;;;;;;;;;;4,22;7,43
+;;;;;;;;;;;5,57;6,88
+;;;;;;;;;;;7,00;6,03
+;;;;;;;;;;;8,04;5,15
+;;;;;;;;;;;9,52;3,51
+;;;;;;;;;;;10,20;2,62
+;;;;;;;;;;;11,77;0,10
+FEKA 600;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/282/2760/5974;0,00;7,36
+;;;;;;;;;;;1,05;6,99
+;;;;;;;;;;;2,06;6,68
+;;;;;;;;;;;6,78;5,46
+;;;;;;;;;;;9,07;4,92
+;;;;;;;;;;;10,35;4,59
+;;;;;;;;;;;13,68;3,45
+;;;;;;;;;;;15,76;2,27
+EUROINOX 40/80;ČERPADLO;PONORNÉ;"4""";DO VRTU;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/74/633/3163/7047;0,00;59,23
+;;;;;;;;;;;0,56;58,70
+;;;;;;;;;;;1,00;57,98
+;;;;;;;;;;;1,56;56,64
+;;;;;;;;;;;1,97;55,33
+;;;;;;;;;;;2,50;53,24
+;;;;;;;;;;;2,97;50,88
+;;;;;;;;;;;3,56;47,22
+;;;;;;;;;;;3,95;45,05
+;;;;;;;;;;;4,40;42,12
+;;;;;;;;;;;4,94;38,33
+;;;;;;;;;;;5,54;33,49
+;;;;;;;;;;;5,94;29,84
+;;;;;;;;;;;6,47;24,39
+;;;;;;;;;;;6,85;20,00
+;;;;;;;;;;;7,11;16,53
+JETINOX 132;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/74/633/3162/7046;0,02;47,94
+;;;;;;;;;;;0,50;45,46
+;;;;;;;;;;;1,00;43,35
+;;;;;;;;;;;2,00;39,26
+;;;;;;;;;;;2,49;37,37
+;;;;;;;;;;;3,49;33,20
+;;;;;;;;;;;3,98;31,11
+;;;;;;;;;;;4,65;27,62
+;;;;;;;;;;;4,82;26,19
+;;;;;;;;;;;4,88;23,32
+;;;;;;;;;;;5,02;15,00
+;;;;;;;;;;;5,32;5,00
+;;;;;;;;;;;5,38;3,48
+K 66/100;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/74/99/1179/3368;0,00;73,99
+;;;;;;;;;;;0,70;73,04
+;;;;;;;;;;;1,44;71,83
+;;;;;;;;;;;2,36;69,92
+;;;;;;;;;;;3,85;66,45
+;;;;;;;;;;;5,14;62,82
+;;;;;;;;;;;6,06;59,89
+;;;;;;;;;;;7,20;55,72
+;;;;;;;;;;;8,64;50,00
+;;;;;;;;;;;10,08;43,46
+;;;;;;;;;;;11,06;38,97
+K 70/300;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/74/99/641/3607;0,00;76,44
+;;;;;;;;;;;1,45;75,87
+;;;;;;;;;;;3,19;75,17
+;;;;;;;;;;;5,16;74,25
+;;;;;;;;;;;8,21;72,75
+;;;;;;;;;;;11,27;70,24
+;;;;;;;;;;;13,49;67,35
+;;;;;;;;;;;15,43;64,75
+;;;;;;;;;;;17,75;60,78
+;;;;;;;;;;;19,86;56,36
+;;;;;;;;;;;21,68;51,91
+;;;;;;;;;;;22,59;48,67
+;;;;;;;;;;;23,50;44,53
+;;;;;;;;;;;24,26;40,85
+K 80/300;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/74/99/1177/2536;0,00;94,77
+;;;;;;;;;;;1,78;94,33
+;;;;;;;;;;;3,57;93,83
+;;;;;;;;;;;5,38;93,44
+;;;;;;;;;;;8,26;92,16
+;;;;;;;;;;;10,78;90,52
+;;;;;;;;;;;13,67;87,66
+;;;;;;;;;;;16,20;84,04
+;;;;;;;;;;;18,00;81,53
+;;;;;;;;;;;19,80;78,33
+;;;;;;;;;;;21,61;74,57
+;;;;;;;;;;;23,37;69,68
+;;;;;;;;;;;24,27;66,50
+;;;;;;;;;;;25,17;62,30
+;;;;;;;;;;;25,60;60,18
+K 80/400;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;400V;NE;https://maloobchod.irimon.cz/katalog/74/99/1180/3608;0,00;96,19
+;;;;;;;;;;;2,36;96,26
+;;;;;;;;;;;4,62;95,53
+;;;;;;;;;;;7,02;95,01
+;;;;;;;;;;;10,80;93,44
+;;;;;;;;;;;14,43;91,41
+;;;;;;;;;;;18,00;87,91
+;;;;;;;;;;;21,62;83,59
+;;;;;;;;;;;23,30;80,37
+;;;;;;;;;;;25,25;76,73
+;;;;;;;;;;;27,10;72,13
+;;;;;;;;;;;28,87;66,79
+;;;;;;;;;;;30,37;61,58
+;;;;;;;;;;;31,37;57,60
+;;;;;;;;;;;32,72;52,11
+EASY JET 850;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/74/998/3529/7696;0,00;42,44
+;;;;;;;;;;;0,24;39,69
+;;;;;;;;;;;0,50;36,71
+;;;;;;;;;;;0,70;34,73
+;;;;;;;;;;;1,00;31,81
+;;;;;;;;;;;1,20;29,84
+;;;;;;;;;;;1,50;26,89
+;;;;;;;;;;;1,75;24,85
+;;;;;;;;;;;2,00;22,86
+;;;;;;;;;;;2,30;19,86
+;;;;;;;;;;;2,51;17,66
+;;;;;;;;;;;2,62;14,97
+;;;;;;;;;;;2,82;10,00
+;;;;;;;;;;;3,00;5,94
+EASY JET 1100;ČERPADLO;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/74/998/3530/7697;0,00;45,01
+;;;;;;;;;;;0,31;41,89
+;;;;;;;;;;;0,50;40,03
+;;;;;;;;;;;0,74;38,17
+;;;;;;;;;;;1,13;35,05
+;;;;;;;;;;;1,50;32,15
+;;;;;;;;;;;1,76;30,02
+;;;;;;;;;;;2,01;28,08
+;;;;;;;;;;;2,48;25,21
+;;;;;;;;;;;2,51;25,02
+;;;;;;;;;;;2,68;22,90
+;;;;;;;;;;;2,92;20,02
+;;;;;;;;;;;3,01;19,00
+;;;;;;;;;;;3,11;17,36
+;;;;;;;;;;;3,26;15,04
+;;;;;;;;;;;3,51;11,07
+EASY BOOST 1100 DIGITAL;AUTOMATICKÁ VODÁRNA;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/527/3528/7695;0,00;45,10
+;;;;;;;;;;;0,21;42,87
+;;;;;;;;;;;0,50;40,11
+;;;;;;;;;;;0,76;38,05
+;;;;;;;;;;;1,00;36,26
+;;;;;;;;;;;1,35;33,42
+;;;;;;;;;;;1,50;32,21
+;;;;;;;;;;;1,84;29,45
+;;;;;;;;;;;2,14;27,35
+;;;;;;;;;;;2,49;25,19
+;;;;;;;;;;;2,78;21,68
+;;;;;;;;;;;3,01;19,05
+;;;;;;;;;;;3,26;15,05
+;;;;;;;;;;;3,51;11,14
+EASY BOOST 850 AUTOMATIC;AUTOMATICKÁ VODÁRNA;HORIZONTÁLNÍ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/527/3527/7694;0,00;42,45
+;;;;;;;;;;;0,25;39,69
+;;;;;;;;;;;0,48;36,85
+;;;;;;;;;;;0,70;34,73
+;;;;;;;;;;;1,00;31,75
+;;;;;;;;;;;1,50;26,82
+;;;;;;;;;;;1,75;24,84
+;;;;;;;;;;;2,00;22,90
+;;;;;;;;;;;2,29;19,86
+;;;;;;;;;;;2,39;18,90
+;;;;;;;;;;;2,47;18,19
+;;;;;;;;;;;2,51;17,55
+;;;;;;;;;;;2,55;16,69
+;;;;;;;;;;;2,62;14,98
+;;;;;;;;;;;2,83;10,00
+;;;;;;;;;;;2,99;6,05
+EASY CW 200;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/908/3536/7703;0,00;5,48
+;;;;;;;;;;;0,64;5,00
+;;;;;;;;;;;1,00;4,73
+;;;;;;;;;;;2,00;4,07
+;;;;;;;;;;;2,52;3,68
+;;;;;;;;;;;3,00;3,25
+;;;;;;;;;;;3,54;2,77
+;;;;;;;;;;;4,00;2,31
+;;;;;;;;;;;4,74;1,57
+;;;;;;;;;;;4,86;1,42
+;;;;;;;;;;;5,01;1,17
+;;;;;;;;;;;5,35;0,58
+;;;;;;;;;;;5,70;0,00
+EASY EXTRACTOR;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/908/3535/7702;0,00;10,96
+;;;;;;;;;;;1,09;10,61
+;;;;;;;;;;;1,99;10,33
+;;;;;;;;;;;3,07;10,00
+;;;;;;;;;;;3,98;9,74
+;;;;;;;;;;;4,96;9,44
+;;;;;;;;;;;6,02;8,98
+;;;;;;;;;;;6,99;8,60
+;;;;;;;;;;;7,98;8,14
+;;;;;;;;;;;10,00;7,18
+;;;;;;;;;;;10,92;6,74
+;;;;;;;;;;;11,28;6,51
+;;;;;;;;;;;11,71;6,28
+;;;;;;;;;;;11,99;6,10
+;;;;;;;;;;;13,13;5,19
+;;;;;;;;;;;14,02;4,49
+;;;;;;;;;;;15,03;3,66
+;;;;;;;;;;;15,99;2,86
+;;;;;;;;;;;17,01;2,00
+;;;;;;;;;;;17,97;1,11
+;;;;;;;;;;;19,16;0,00
+EASY DW 400;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/908/4418/9078;0,00;7,00
+;;;;;;;;;;;0,86;6,64
+;;;;;;;;;;;1,97;6,03
+;;;;;;;;;;;2,89;5,40
+;;;;;;;;;;;3,65;4,83
+;;;;;;;;;;;5,02;3,66
+;;;;;;;;;;;6,65;2,10
+;;;;;;;;;;;7,42;1,24
+;;;;;;;;;;;7,99;0,56
+;;;;;;;;;;;8,41;0,00
+EASY FLOW 300;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/908/8224/14322;0,01;6,44
+;;;;;;;;;;;0,95;5,94
+;;;;;;;;;;;1,91;5,34
+;;;;;;;;;;;2,80;4,69
+;;;;;;;;;;;3,70;4,00
+;;;;;;;;;;;4,56;3,32
+;;;;;;;;;;;5,42;2,54
+;;;;;;;;;;;6,28;1,69
+;;;;;;;;;;;6,99;0,90
+;;;;;;;;;;;7,40;0,39
+;;;;;;;;;;;7,63;0,00
+EASY FLOW 600;KALOVÉ ČERPADLO;PONORNÉ;;;;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/76/908/7640/13650;0,00;9,06
+;;;;;;;;;;;1,03;8,68
+;;;;;;;;;;;2,38;8,14
+;;;;;;;;;;;4,01;7,34
+;;;;;;;;;;;5,73;6,31
+;;;;;;;;;;;7,39;5,11
+;;;;;;;;;;;8,73;3,97
+;;;;;;;;;;;10,01;2,64
+;;;;;;;;;;;11,23;1,05
+;;;;;;;;;;;11,77;0,00
+DTRON 45/90;AUTOMATICKÁ VODÁRNA;PONORNÉ;"7""";;DO KOPANÉ STUDNY;DO JÍMKY;;230V;NE;https://maloobchod.irimon.cz/katalog/75/1242/6404/11956;0,00;44,87
+;;;;;;;;;;;0,99;42,02
+;;;;;;;;;;;1,25;40,83
+;;;;;;;;;;;1,65;38,76
+;;;;;;;;;;;2,25;35,13
+;;;;;;;;;;;2,76;31,53
+;;;;;;;;;;;3,26;27,53
+;;;;;;;;;;;3,56;24,99
+;;;;;;;;;;;3,85;22,72
+;;;;;;;;;;;4,34;18,82
+;;;;;;;;;;;4,69;15,89
+;;;;;;;;;;;5,11;11,99
+;;;;;;;;;;;5,99;2,64`;
+
+// ============================================================================
+// NAVIGACE MEZI KROKY
+// ============================================================================
+
+function startWithStep(step) {
+    document.getElementById('welcome-screen').classList.add('hidden');
+    document.getElementById('navigation-bar').classList.remove('hidden');
+    showStep(step);
+}
+
+function showStep(step) {
+    // Skrýt všechny obrazovky
+    document.getElementById('welcome-screen').classList.add('hidden');
+    document.getElementById('step-1-screen').classList.add('hidden');
+    document.getElementById('step-2-screen').classList.add('hidden');
+    document.getElementById('step-3-screen').classList.add('hidden');
+
+    // Zobrazit navigaci
+    document.getElementById('navigation-bar').classList.remove('hidden');
+
+    // Aktualizovat navigační tlačítka
+    for (let i = 1; i <= 3; i++) {
+        const navBtn = document.getElementById(`nav-step-${i}`);
+        navBtn.classList.remove('nav-step-active', 'nav-step-completed', 'nav-step-inactive');
+        
+        if (i === step) {
+            navBtn.classList.add('nav-step-active');
+        } else if (STEP_COMPLETED[i]) {
+            navBtn.classList.add('nav-step-completed');
+        } else {
+            navBtn.classList.add('nav-step-inactive');
+        }
+    }
+
+    // Zobrazit správnou obrazovku
+    document.getElementById(`step-${step}-screen`).classList.remove('hidden');
+    CURRENT_STEP = step;
+}
+
+function goToStep2() {
+    // 1. Přečtení hodnoty zobrazené v Kroku 1
+    const displayedFlow = parseFloat(document.getElementById('res-total-flow').innerText) || 0;
+    const unitResult = document.getElementById('unit-result').value; // 'ls', 'lmin', 'm3h'
+
+    // 2. Normalizace na l/s
+    if (unitResult === 'ls') {
+        FLOW_DATA.totalFlow_ls = displayedFlow;
+    } else if (unitResult === 'lmin') {
+        FLOW_DATA.totalFlow_ls = displayedFlow / 60;
+    } else if (unitResult === 'm3h') {
+        FLOW_DATA.totalFlow_ls = displayedFlow / 3.6;
+    }
+
+    // Dopočítat m3h pro globální potřeby
+    FLOW_DATA.totalFlow_m3h = FLOW_DATA.totalFlow_ls * 3.6;
+
+    // Přečíst tlak
+    FLOW_DATA.requiredPressure_bar = parseFloat(document.getElementById('res-pressure').innerText) || 0;
+    FLOW_DATA.nozzleCount = parseInt(document.getElementById('res-count').innerText) || 0;
+
+    // 3. Vyplnit hodnoty v Kroku 2 (Tlak na postřikovači)
+    const pressureInput = document.getElementById('input-sprinkler-pressure');
+    if (pressureInput) {
+        pressureInput.value = FLOW_DATA.requiredPressure_bar.toFixed(2);
+    }
+
+    // 4. Přepnout obrazovku
+    STEP_COMPLETED[1] = true;
+    showStep(2);
+
+    // =========================================================
+    // OPRAVA CHYBY: Aktualizace průtoku v existujících řádcích
+    // =========================================================
+    const pipesContainer = document.getElementById('pipes-container');
+    const existingFlowInputs = pipesContainer.querySelectorAll('.pipe-flow');
+
+    if (existingFlowInputs.length === 0) {
+         // Pokud je seznam prázdný, přidáme nový řádek (ten si vezme flow z FLOW_DATA)
+         addPipeRow(); 
+    } else {
+        // Pokud řádky existují, musíme v nich přepsat průtok novou hodnotou
+        const newFlowVal = FLOW_DATA.totalFlow_ls.toFixed(2);
+        existingFlowInputs.forEach(input => {
+            input.value = newFlowVal;
+        });
+        // A přepočítat ztráty s novými hodnotami
+        recalculateLosses();
+    }
+}
+
+function goToStep3() {
+    // 1. Nejdříve přepočítáme ztráty, abychom měli aktuální data
+    recalculateLosses();
+    
+    // 2. SYNCHRONIZACE JEDNOTEK (NOVÉ)
+    // Zjistíme, jakou jednotku uživatel používal v Kroku 1/2
+    const prevUnit = document.getElementById('unit-result').value; 
+    const pumpFlowSelect = document.getElementById('pump-unit-flow');
+
+    // Pokud select v Kroku 3 tuto jednotku zná, nastavíme ji. Jinak dáme natvrdo 'ls'.
+    // (Hodnoty 'ls', 'lmin', 'm3h' jsou v obou selectech stejné, takže to sedne)
+    if (prevUnit && pumpFlowSelect.querySelector(`option[value="${prevUnit}"]`)) {
+        pumpFlowSelect.value = prevUnit;
+    } else {
+        pumpFlowSelect.value = 'ls'; // Defaultní pojistka na l/s
+    }
+
+    // 3. Načtení jednotek pro přepočet (teď už jsou správně nastavené)
+    const pUnit = document.getElementById('pump-unit-pressure').value;
+    const fUnit = pumpFlowSelect.value; 
+
+    // 4. Přepočet hodnot z globálních výsledků na vybrané jednotky
+    const pVal = GLOBAL_CALC_RESULTS.totalHead_m / PUMP_CONV_P[pUnit];
+
+    // Pokud step 2 nemá žádná potrubí (maxFlow = 0), použij průtok z Kroku 1 jako záložní hodnotu
+    const sourceFlowM3h = (GLOBAL_CALC_RESULTS.maxFlow_m3h > 0)
+        ? GLOBAL_CALC_RESULTS.maxFlow_m3h
+        : (FLOW_DATA.totalFlow_m3h > 0 ? FLOW_DATA.totalFlow_m3h : 0);
+    const fVal = sourceFlowM3h / PUMP_CONV_F[fUnit];
+
+    // 5. Vyplnění inputů — pouze pokud jsou smysluplné hodnoty
+    document.getElementById('input-pressure').value = pVal > 0 ? pVal.toFixed(2) : document.getElementById('input-pressure').value;
+    document.getElementById('input-flow').value = fVal > 0 ? fVal.toFixed(2) : document.getElementById('input-flow').value;
+
+    // 6. Přepnutí obrazovky
+    STEP_COMPLETED[2] = true;
+    showStep(3);
+    
+    // 7. Spuštění vyhledávání
+    calculatePumpSearch();
+}
+
+// ============================================================================
+// KROK 1: VÝPOČET PRŮTOKU - FUNKCE (UPRAVENÉ)
+// ============================================================================
+
+function changeSeries() {
+    const modeKey = document.getElementById('series-select').value;
+    const mode = MODES[modeKey];
+    
+    // 1. VYČIŠTĚNÍ TABULKY A RESET POČÍTADLA
+    nozzleRowCounter = 0;
+    document.getElementById('nozzles-container').innerHTML = '';
+    document.getElementById('empty-state').classList.remove('hidden');
+
+    // 2. SKRYTÍ VAROVÁNÍ O OPLACHU (Oprava vašeho požadavku)
+    document.getElementById('flush-warning-box').classList.add('hidden');
+
+    // 3. TVRDÝ RESET PATIČKY
+    document.getElementById('res-count').innerText = "0 ks";
+    document.getElementById('res-total-flow').innerText = "0.00";
+    
+    // 4. AKTUALIZACE NADPISŮ
+    document.getElementById('section-title').innerText = `Sekce - ${mode.label}`;
+    document.getElementById('res-pressure').innerText = mode.pressure.toFixed(2);
+    
+    // 5. AKTUALIZACE HLAVIČKY TABULKY
+    const setTextSafe = (id, text) => { const el = document.getElementById(id); if (el) el.innerText = text; };
+    if (mode.isDrip) {
+        setTextSafe('th-col-1', "Délka hadice (m)");
+        setTextSafe('th-col-2', "Spon kapkovačů (cm)");
+        setTextSafe('th-col-3', "Průtok/kapkovač (l/h)");
+        setTextSafe('add-btn-text', "Přidat větev");
+        setTextSafe('total-count-label', "Délka celkem");
+        setTextSafe('empty-state-text', "Přidejte první větev kapkovacího potrubí.");
+    } else {
+        setTextSafe('th-col-1', "Model trysky");
+        setTextSafe('th-col-2', "Úhel výseče (°)");
+        setTextSafe('th-col-3', "Počet ks");
+        setTextSafe('add-btn-text', "Přidat trysku");
+        setTextSafe('total-count-label', "Trysek celkem");
+        setTextSafe('empty-state-text', "Přidejte první trysku do seznamu.");
+    }
+    
+    recalculateAll();
+}
+
+function addNozzleRow() {
+    const modeKey = document.getElementById('series-select').value;
+    const mode = MODES[modeKey];
+    
+    nozzleRowCounter++;
+    const id = nozzleRowCounter;
+    
+    const container = document.getElementById('nozzles-container');
+    document.getElementById('empty-state').classList.add('hidden');
+    
+    const row = document.createElement('div');
+    row.id = `row-${id}`;
+    row.className = 'grid grid-cols-12 gap-3 p-3 items-center hover:bg-slate-50 transition-colors row-animation';
+    
+    if (mode.isDrip) {
+        // --- KAPKOVACÍ HADICE (Opraveno: čisté inputy bez textů uvnitř) ---
+        row.innerHTML = `
+            <div class="col-span-5">
+                <input type="number" class="drip-length w-full text-sm rounded-lg p-2 input-primary font-bold text-slate-700" 
+                       placeholder="Délka v metrech" min="1" step="1" onchange="recalculateAll()">
+            </div>
+            <div class="col-span-3">
+                <input type="number" class="drip-spacing w-full text-sm rounded-lg p-2 text-center input-primary" 
+                       value="${mode.defaultSpacing}" min="10" step="1" onchange="recalculateAll()" placeholder="Spon kapkovačů">
+            </div>
+            <div class="col-span-2">
+                 <input type="number" class="drip-flow-emitter w-full text-sm rounded-lg p-2 text-center input-primary" 
+                       value="${mode.defaultFlow}" min="0.1" step="0.1" onchange="recalculateAll()">
+            </div>
+            <div class="col-span-2 text-right px-2">
+                <div class="row-total text-sm font-bold text-slate-700">-</div>
+                <div class="row-emitters text-[10px] text-slate-400 hidden"></div>
+            </div>
+            <div class="col-span-0 w-8">
+                <button onclick="deleteNozzleRow(${id})" class="text-red-500 hover:text-red-700 font-bold text-lg">×</button>
+            </div>
+        `;
+    } else {
+        // --- STANDARDNÍ TRYSKY ---
+        const db = mode.db || {};
+        let optionsHTML = '<option value="">-- Vyberte trysku --</option>';
+        for (const [gKey, group] of Object.entries(db)) {
+            optionsHTML += `<optgroup label="${group.label}">`;
+            for (const [iKey, item] of Object.entries(group.items)) {
+                optionsHTML += `<option value="${gKey}|${iKey}">${iKey}</option>`;
+            }
+            optionsHTML += `</optgroup>`;
+        }
+        
+        row.innerHTML = `
+            <div class="col-span-5">
+                <select class="nozzle-select w-full text-sm rounded-lg p-2 input-primary cursor-pointer" onchange="updateAngleField(${id})">
+                    ${optionsHTML}
+                </select>
+            </div>
+            <div class="col-span-3 relative group">
+                <input type="number" class="nozzle-angle w-full text-sm rounded-lg p-2 text-center input-primary" 
+                       disabled placeholder="-" onchange="validateAngle(${id})">
+                <div class="absolute -top-1 -right-1 bg-blue-600 text-white text-[9px] px-1.5 py-0.5 rounded-full font-bold opacity-0 group-hover:opacity-100 transition-opacity hidden group-hover:block">
+                    <span class="angle-limit">-</span>
+                </div>
+            </div>
+            <div class="col-span-2">
+                <input type="number" class="nozzle-qty w-full text-sm rounded-lg p-2 text-center input-primary" 
+                       value="1" min="1" step="1" onchange="recalculateAll()">
+            </div>
+            <div class="col-span-2 text-right px-2">
+                <div class="row-total text-sm font-bold text-slate-700">-</div>
+            </div>
+            <div class="col-span-0 w-8">
+                <button onclick="deleteNozzleRow(${id})" class="text-red-500 hover:text-red-700 font-bold text-lg">×</button>
+            </div>
+        `;
+    }
+    
+    container.appendChild(row);
+    // Pokud je to kapkovací, rovnou přepočítáme (protože jsou tam defaultní hodnoty)
+    if (mode.isDrip) recalculateAll();
+}
+
+function recalculateAll() {
+    const targetUnit = document.getElementById('unit-result').value;
+    const modeKey = document.getElementById('series-select').value;
+    const mode = MODES[modeKey];
+    
+    const rows = document.querySelectorAll('#nozzles-container > div');
+    const warningBox = document.getElementById('flush-warning-box');
+    
+    let totalFlow_lmin = 0;
+    let totalQty = 0;
+    let anyBaseFlowApplied = false;
+    
+    // Nová proměnná pro sledování maximálního požadovaného tlaku
+    // Začínáme na defaultním tlaku série (např. 5.0 pro I-25)
+    let requiredPressure = mode.pressure; 
+    
+    rows.forEach((row) => {
+        const resultEl = row.querySelector('.row-total');
+        if (!resultEl) return; 
+
+        // ==========================================
+        // VARIANTA A: KAPKOVACÍ POTRUBÍ (DRIP)
+        // ==========================================
+        if (mode.isDrip) {
+            const lengthInput = row.querySelector('.drip-length');
+            const spacingInput = row.querySelector('.drip-spacing');
+            const flowInput = row.querySelector('.drip-flow-emitter');
+            const emittersInfo = row.querySelector('.row-emitters');
+
+            if (!lengthInput || !spacingInput || !flowInput) return;
+
+            const L_m = parseFloat(lengthInput.value) || 0;
+            const S_cm = parseFloat(spacingInput.value) || 33; 
+            const Q_emitter_lh = parseFloat(flowInput.value) || 0;
+
+            if (L_m > 0 && S_cm > 0 && Q_emitter_lh > 0) {
+                const emitterCount = L_m / (S_cm / 100);
+                const totalRowFlow_lh = emitterCount * Q_emitter_lh;
+                const totalRowFlow_lmin = totalRowFlow_lh / 60;
+
+                resultEl.innerHTML = convertAndFormat(totalRowFlow_lmin, targetUnit);
+                
+                totalFlow_lmin += totalRowFlow_lmin;
+                totalQty += L_m; 
+
+                if(emittersInfo) {
+                    emittersInfo.innerText = `cca ${Math.round(emitterCount)} kapkovačů`;
+                    emittersInfo.classList.remove('hidden');
+                }
+            } else {
+                resultEl.innerText = "-";
+                if(emittersInfo) emittersInfo.classList.add('hidden');
+            }
+        } 
+        // ==========================================
+        // VARIANTA B: STANDARDNÍ TRYSKY
+        // ==========================================
+        else {
+            const select = row.querySelector('.nozzle-select');
+            const angleInput = row.querySelector('.nozzle-angle');
+            const qtyInput = row.querySelector('.nozzle-qty');
+            
+            if (!select || !angleInput || !qtyInput) return;
+            
+            if (!select.value) {
+                resultEl.innerText = "-";
+                return;
+            }
+            
+            const [groupKey, itemKey] = select.value.split('|');
+            const angle = parseFloat(angleInput.value) || 0;
+            const qty = parseFloat(qtyInput.value) || 0;
+            
+            if (groupKey && itemKey && qty > 0) {
+                // Načtení dat o trysce
+                const itemData = MODES[modeKey].db[groupKey].items[itemKey];
+
+                // 1. Výpočet průtoku
+                let flowOne_lmin = getFlow(modeKey, groupKey, itemKey, angle);
+                
+                if (flowOne_lmin < MIN_FLOW_LMIN && flowOne_lmin > 0) {
+                    flowOne_lmin = MIN_FLOW_LMIN;
+                    anyBaseFlowApplied = true;
+                }
+                
+                const totalRowFlow = flowOne_lmin * qty;
+                resultEl.innerHTML = convertAndFormat(totalRowFlow, targetUnit);
+                
+                totalFlow_lmin += totalRowFlow;
+                totalQty += qty;
+
+                // 2. KONTROLA TLAKU (NOVÉ)
+                // Pokud má konkrétní tryska definovaný vyšší tlak než je aktuální maximum, zvýšíme ho
+                if (itemData.pressure && itemData.pressure > requiredPressure) {
+                    requiredPressure = itemData.pressure;
+                }
+            }
+        }
+    });
+    
+    // Zobrazení varování
+    if (anyBaseFlowApplied && !mode.isDrip) {
+        warningBox.classList.remove('hidden');
+    } else {
+        warningBox.classList.add('hidden');
+    }
+    
+    // Výpis množství
+    if (mode.isDrip) {
+        document.getElementById('res-count').innerText = `${totalQty.toFixed(1)} m`;
+    } else {
+        document.getElementById('res-count').innerText = `${totalQty} ks`;
+    }
+    
+    // Výpis průtoku
+    document.getElementById('res-total-flow').innerText = convertAndFormat(totalFlow_lmin, targetUnit, false);
+    
+    // Výpis jednotek
+    const unitLabels = { "ls": "l/s", "lmin": "l/min", "m3h": "m³/h" };
+    document.getElementById('res-unit').innerText = unitLabels[targetUnit];
+
+    // AKTUALIZACE ZOBRAZENÉHO TLAKU V PATIČCE (NOVÉ)
+    document.getElementById('res-pressure').innerText = requiredPressure.toFixed(2);
+}
+
+function deleteNozzleRow(id) {
+    document.getElementById(`row-${id}`).remove();
+    const container = document.getElementById('nozzles-container');
+    if (container.children.length === 0) {
+        document.getElementById('empty-state').classList.remove('hidden');
+    }
+    recalculateAll();
+}
+
+function updateAngleField(id) {
+    const row = document.getElementById(`row-${id}`);
+    const select = row.querySelector('.nozzle-select');
+    const angleInput = row.querySelector('.nozzle-angle');
+    const limitLabel = row.querySelector('.angle-limit');
+    // Bezpečný výběr tooltipu (pokud by v HTML chyběl, kód nespadne)
+    const tooltip = row.querySelector('.group-hover\\:block');
+    
+    const modeKey = document.getElementById('series-select').value;
+    const db = MODES[modeKey].db;
+    
+    // 1. Pokud není nic vybráno, vyresetovat a PŘEPOČÍTAT
+    if (!select.value) {
+        angleInput.value = '';
+        angleInput.disabled = true;
+        recalculateAll(); // Důležité: spustit přepočet i při odznačení
+        return;
+    }
+    
+    const [groupKey, itemKey] = select.value.split('|');
+    if (!groupKey || !db[groupKey].items[itemKey]) return;
+    
+    const data = db[groupKey].items[itemKey];
+    
+    // Reset stylů
+    angleInput.classList.remove('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+    angleInput.disabled = false;
+    if(tooltip) tooltip.classList.add('group-hover:block');
+    
+    // 2. Logika pro různé typy trysek
+    if (data.isStrip) {
+        angleInput.value = "";
+        angleInput.disabled = true;
+        angleInput.placeholder = "Fix";
+        angleInput.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+        limitLabel.innerText = "Fixní";
+        if(tooltip) tooltip.classList.remove('group-hover:block');
+        
+    } else if (data.isFixed) { 
+        // ZDE SPADÁ I-25
+        angleInput.value = "";
+        angleInput.disabled = true;
+        angleInput.placeholder = "Rotor";
+        angleInput.classList.add('bg-slate-100', 'text-slate-400', 'cursor-not-allowed');
+        limitLabel.innerText = "Fixní průtok";
+        if(tooltip) tooltip.classList.remove('group-hover:block');
+        
+    } else if (data.fixed) {
+        // Zde spadají Rotatory 360
+        angleInput.value = data.min;
+        angleInput.disabled = true;
+        angleInput.classList.add('bg-slate-100', 'text-slate-400');
+        limitLabel.innerText = "Fix 360°";
+    } else {
+        // Standardní nastavitelné trysky
+        angleInput.min = data.min !== undefined ? data.min : 0;
+        angleInput.max = data.max !== undefined ? data.max : 360;
+        
+        let def = data.min || 0;
+        if (def === 0) def = 180;
+        if (modeKey === 'ROTATOR' && def < 90) def = 90;
+        
+        angleInput.value = def;
+        limitLabel.innerText = `${angleInput.min} - ${angleInput.max}`;
+    }
+    
+    // 3. HLAVNÍ OPRAVA: Vždy na konci spustit přepočet
+    recalculateAll();
+}
+
+function validateAngle(id) {
+    const row = document.getElementById(`row-${id}`);
+    const input = row.querySelector('.nozzle-angle');
+    if (input.disabled) return;
+    
+    let val = parseFloat(input.value);
+    const min = parseFloat(input.min);
+    const max = parseFloat(input.max);
+    
+    if (val < min) input.value = min;
+    if (val > max) input.value = max;
+    recalculateAll();
+}
+
+function getFlow(modeKey, groupKey, itemKey, angle) {
+    const item = MODES[modeKey].db[groupKey].items[itemKey];
+    
+    if (item.isStrip) return item.flow;
+    if (item.isFixed) return item.flow;
+    if (item.fixed && item.data[360]) return item.data[360];
+    
+    const points = item.data;
+    const angles = Object.keys(points).map(Number).sort((a, b) => a - b);
+    
+    if (points[angle] !== undefined) return points[angle];
+    if (angle < angles[0]) return points[angles[0]];
+    if (angle > angles[angles.length - 1]) return points[angles[angles.length - 1]];
+    
+    for (let i = 0; i < angles.length - 1; i++) {
+        const a1 = angles[i];
+        const a2 = angles[i + 1];
+        if (angle >= a1 && angle <= a2) {
+            const f1 = points[a1];
+            const f2 = points[a2];
+            return f1 + (angle - a1) * (f2 - f1) / (a2 - a1);
+        }
+    }
+    return 0;
+}
+
+function convertAndFormat(val_lmin, unit, withUnit = true) {
+    let res = 0;
+    let unitStr = "";
+    
+    switch (unit) {
+        case "ls":
+            res = val_lmin / 60;
+            unitStr = " l/s";
+            break;
+        case "m3h":
+            res = val_lmin * 0.06;
+            unitStr = " m³/h";
+            break;
+        case "lmin":
+        default:
+            res = val_lmin;
+            unitStr = " l/min";
+            break;
+    }
+    
+    let formatted = res < 10 ? res.toFixed(3) : res.toFixed(2);
+    if (unit === 'ls') formatted = res.toFixed(3);
+    else formatted = res.toFixed(2);
+    
+    return withUnit ? `${formatted} <span class="text-xs text-slate-400 ml-1">${unitStr}</span>` : formatted;
+}
+
+// ============================================================================
+// KROK 2: VÝPOČET ZTRÁT - FUNKCE
+// ============================================================================
+
+function addPipeRow() {
+    pipeRowCounter++;
+    const id = pipeRowCounter;
+    
+    const container = document.getElementById('pipes-container');
+    document.getElementById('pipes-empty-state').classList.add('hidden');
+    
+    const row = document.createElement('div');
+    row.id = `pipe-row-${id}`;
+    row.className = 'grid grid-cols-12 gap-3 p-3 items-center hover:bg-slate-50 transition-colors row-animation border-b border-slate-100';
+    
+    // Zkusíme předvyplnit průtokem z Kroku 1 (pokud existuje), jinak 0.5
+    const defaultFlow = (typeof FLOW_DATA !== 'undefined' && FLOW_DATA.totalFlow_ls > 0) 
+                        ? FLOW_DATA.totalFlow_ls.toFixed(2) 
+                        : "0.50";
+
+    let optionsHTML = '<option value="">-- Vyberte potrubí --</option>';
+    // Generování možností podle NOVÉ databáze (pole)
+    for (const [gKey, items] of Object.entries(PIPE_DATABASE)) {
+        optionsHTML += `<optgroup label="${gKey}">`;
+        items.forEach((item, index) => {
+            optionsHTML += `<option value="${gKey}|${index}">${item.label}</option>`;
+        });
+        optionsHTML += `</optgroup>`;
+    }
+    
+    row.innerHTML = `
+        <div class="col-span-3">
+            <select class="pipe-select w-full text-xs rounded-lg p-2 input-primary cursor-pointer" onchange="recalculateLosses()">
+                ${optionsHTML}
+            </select>
+        </div>
+        <div class="col-span-2">
+            <input type="number" class="pipe-length w-full text-xs rounded-lg p-2 text-center input-primary" 
+                   value="10" min="0" step="1" onchange="recalculateLosses()">
+        </div>
+        <div class="col-span-2">
+            <input type="number" class="pipe-flow w-full text-xs rounded-lg p-2 text-center input-primary font-bold text-blue-700 bg-blue-50/50" 
+                   value="${defaultFlow}" min="0" step="0.01" onchange="recalculateLosses()">
+        </div>
+        <div class="col-span-2 text-center">
+            <div class="pipe-velocity text-xs font-bold text-slate-600">-</div>
+        </div>
+        <div class="col-span-2 text-center">
+            <div class="pipe-total-loss text-xs font-bold text-blue-600">-</div>
+        </div>
+        <div class="col-span-1 text-center">
+            <button onclick="deletePipeRow(${id})" class="text-slate-400 hover:text-red-500 font-bold text-lg transition-colors">×</button>
+        </div>
+    `;
+    
+    container.appendChild(row);
+    recalculateLosses();
+}
+
+function switchLossMode() {
+    const isDetailed = document.querySelector('input[name="loss-mode"]:checked').value === 'detailed';
+    const settings = document.getElementById('detailed-settings');
+    
+    // Elementy labelů pro stylování
+    const lblSimple = document.getElementById('label-mode-simple');
+    const lblDetailed = document.getElementById('label-mode-detailed');
+    
+    // Třídy pro aktivní stav
+    const activeClasses = ['border-blue-500', 'bg-blue-50/30', 'ring-1', 'ring-blue-500'];
+    const inactiveClasses = ['border-slate-200'];
+
+    if (isDetailed) {
+        settings.classList.remove('hidden');
+        
+        // Nastavit styly
+        lblDetailed.classList.add(...activeClasses);
+        lblDetailed.classList.remove(...inactiveClasses);
+        
+        lblSimple.classList.remove(...activeClasses);
+        lblSimple.classList.add(...inactiveClasses);
+    } else {
+        settings.classList.add('hidden');
+        
+        // Nastavit styly
+        lblSimple.classList.add(...activeClasses);
+        lblSimple.classList.remove(...inactiveClasses);
+        
+        lblDetailed.classList.remove(...activeClasses);
+        lblDetailed.classList.add(...inactiveClasses);
+    }
+    
+    recalculateLosses();
+}
+
+function deletePipeRow(id) {
+    document.getElementById(`pipe-row-${id}`).remove();
+    const container = document.getElementById('pipes-container');
+    if (container.children.length === 0) {
+        document.getElementById('pipes-empty-state').classList.remove('hidden');
+    }
+    recalculateLosses();
+}
+
+function toggleDetailedMode() {
+    const modeInput = document.querySelector('input[name="loss-mode"]:checked');
+    const isDetailed = modeInput ? (modeInput.value === 'detailed') : false;
+    const label = document.getElementById('mode-label');
+    const settings = document.getElementById('detailed-settings');
+    
+    if (isDetailed) {
+        label.innerText = "Detailní výpočet - jednotlivé komponenty";
+        settings.classList.remove('hidden');
+    } else {
+        label.innerText = "Zjednodušený výpočet (default) - 30 % ztrát třením";
+        settings.classList.add('hidden');
+    }
+    
+    recalculateLosses();
+}
+
+const BAR_TO_METERS = 1 / 0.0980665;
+
+function calculateVelocity(Q_m3s, d_mm) {
+    if (d_mm <= 0) return 0;
+    return Q_m3s / (Math.PI * Math.pow(d_mm / 2000, 2));
+}
+
+// Pomocná funkce pro získání viskozity podle teploty
+function getKinematicViscosity(temp_c) {
+    // Zjednodušený vzorec odpovídající vašim Excel koeficientům:
+    // 10°C -> cca 1.31 * 10^-6
+    // 12°C -> cca 1.25 * 10^-6
+    // Fyzikální aproximace pro vodu:
+    return (1.78 / (1 + 0.0337 * temp_c + 0.000221 * Math.pow(temp_c, 2))) * 0.000001;
+}
+
+function calculateFrictionLoss(d_mm, v, length_m, temp_c) {
+    if (v <= 0 || d_mm <= 0 || length_m <= 0) return 0;
+    
+    const roughness = 0.00001; // 0.01 mm
+    const density = 999.7;
+    
+    // Získání viskozity dynamicky podle teploty
+    const viscosity = getKinematicViscosity(temp_c); 
+
+    const inner_log = roughness / (d_mm * 0.001);
+    const term1 = 1 / Math.pow(1.13874 - 2 * Math.log10(inner_log), 8);
+    const reynolds = (v * d_mm * 0.001) / viscosity;
+    const term2 = 0.01 / reynolds;
+    
+    const friction_factor = Math.pow(term1 + term2, 0.25);
+    
+    // Pa/m
+    const pressure_loss_pa = (friction_factor * Math.pow(v, 2) * density) / (2 * d_mm * 0.001);
+    
+    // Celkem bar (1 Pa = 0.00001 bar)
+    const total_loss_bar = (pressure_loss_pa * 0.00001) * length_m;
+    
+    return total_loss_bar * BAR_TO_METERS; // Vracíme v metrech
+}
+
+function interpolateValveLoss(type, Q_m3h) {
+    if (!type || type === 'none' || !VALVE_DATA[type]) return 0;
+    const points = VALVE_DATA[type];
+    
+    // Extrapolace pro malé průtoky
+    if (Q_m3h <= points[0][0]) return (Q_m3h / points[0][0]) * points[0][1];
+    
+    // Interpolace
+    for (let i = 0; i < points.length - 1; i++) {
+        if (Q_m3h >= points[i][0] && Q_m3h <= points[i+1][0]) {
+            return points[i][1] + (Q_m3h - points[i][0]) * (points[i+1][1] - points[i][1]) / (points[i+1][0] - points[i][0]);
+        }
+    }
+    // Extrapolace pro velké průtoky
+    const last = points[points.length-1], prev = points[points.length-2];
+    return last[1] + (Q_m3h - last[0]) * ((last[1] - prev[1]) / (last[0] - prev[0]));
+}
+
+function calculateFilterLoss(type, Q_m3h) {
+    if (!type || type === 'none' || !FILTER_KV[type]) return 0;
+    // Ztráta = (Q / Kv)^2
+    return Math.pow(Q_m3h / FILTER_KV[type], 2);
+}
+function switchLossMode() {
+    // Zjistíme, který radio button je vybraný
+    const selected = document.querySelector('input[name="loss-mode"]:checked');
+    const isDetailed = selected && selected.value === 'detailed';
+    
+    const settings = document.getElementById('detailed-settings');
+    
+    // Vizuální stylování karet (obarvení aktivní karty)
+    const lblSimple = document.getElementById('label-mode-simple');
+    const lblDetailed = document.getElementById('label-mode-detailed');
+    
+    const activeClasses = ['border-blue-500', 'bg-blue-50/30', 'ring-1', 'ring-blue-500'];
+    const inactiveClasses = ['border-slate-200'];
+
+    if (isDetailed) {
+        settings.classList.remove('hidden');
+        
+        lblDetailed.classList.add(...activeClasses);
+        lblDetailed.classList.remove(...inactiveClasses);
+        
+        lblSimple.classList.remove(...activeClasses);
+        lblSimple.classList.add(...inactiveClasses);
+    } else {
+        settings.classList.add('hidden');
+        
+        lblSimple.classList.add(...activeClasses);
+        lblSimple.classList.remove(...inactiveClasses);
+        
+        lblDetailed.classList.remove(...activeClasses);
+        lblDetailed.classList.add(...inactiveClasses);
+    }
+    
+    // Po přepnutí rovnou přepočítáme
+    recalculateLosses();
+}
+
+function recalculateLosses() {
+    // 1. Načtení vstupů (bezpečně s ?.value pro případ chyby)
+    const sprinklerPressure = parseFloat(document.getElementById('input-sprinkler-pressure')?.value) || 0;
+    const elevation_m = parseFloat(document.getElementById('input-elevation')?.value) || 0;
+    
+    // OPRAVA: Zjištění režimu z Radio Buttonů (místo starého Toggle)
+    const modeInput = document.querySelector('input[name="loss-mode"]:checked');
+    // Pokud je vybráno "detailed", je true, jinak false
+    const isDetailed = modeInput ? (modeInput.value === 'detailed') : false;
+    
+    // Načtení teploty (pokud existuje input)
+    const temp_c = parseFloat(document.getElementById('input-temperature')?.value) || 10;
+    
+    let totalFrictionLoss_bar = 0;
+    let maxSystemFlow_m3h = 0; 
+
+    const pipeRows = document.querySelectorAll('#pipes-container > div');
+    
+    // 2. Cyklus přes potrubí
+    pipeRows.forEach(row => {
+        const select = row.querySelector('.pipe-select');
+        const lengthInput = row.querySelector('.pipe-length');
+        const flowInput = row.querySelector('.pipe-flow');
+        
+        const velocityEl = row.querySelector('.pipe-velocity');
+        const totalLossEl = row.querySelector('.pipe-total-loss');
+        
+        if (!select.value) {
+            velocityEl.innerText = '-';
+            totalLossEl.innerText = '-';
+            return;
+        }
+        
+        const [groupKey, itemKey] = select.value.split('|');
+        const pipeIndex = parseInt(itemKey);
+        
+        // Kontrola existence dat
+        if (!PIPE_DATABASE[groupKey] || !PIPE_DATABASE[groupKey][pipeIndex]) return;
+
+        const pipeData = PIPE_DATABASE[groupKey][pipeIndex];
+        
+        const length_m = parseFloat(lengthInput.value) || 0;
+        const flow_ls = parseFloat(flowInput.value) || 0;
+        
+        // Max průtok pro ventily
+        const current_m3h = flow_ls * 3.6;
+        if (current_m3h > maxSystemFlow_m3h) maxSystemFlow_m3h = current_m3h;
+
+        const id_mm = pipeData.od - (2 * pipeData.wall);
+        
+        // Výpočet
+        const flow_m3s = flow_ls / 1000;
+        const velocity_ms = calculateVelocity(flow_m3s, id_mm);
+        
+        const loss_m = calculateFrictionLoss(id_mm, velocity_ms, length_m, temp_c);
+        const totalLoss_bar = loss_m * 0.0980665;
+        
+        // Zobrazení
+        velocityEl.innerText = velocity_ms.toFixed(2) + ' m/s';
+        
+        if(velocity_ms > 1.5) velocityEl.classList.add('text-red-500');
+        else velocityEl.classList.remove('text-red-500');
+
+        totalLossEl.innerText = totalLoss_bar.toFixed(3) + ' bar';
+        
+        totalFrictionLoss_bar += totalLoss_bar;
+    });
+    
+    // 3. Místní ztráty
+    let localLoss_bar = 0;
+    
+    if (isDetailed) {
+        // Detailní výpočet
+        const fittingsLoss_bar = totalFrictionLoss_bar * 0.15;
+        
+        const masterType = document.getElementById('select-master-valve')?.value;
+        const sectionType = document.getElementById('select-section-valve')?.value;
+        const filterType = document.getElementById('select-filter')?.value;
+        
+        const masterLoss = interpolateValveLoss(masterType, maxSystemFlow_m3h);
+        const sectionLoss = interpolateValveLoss(sectionType, maxSystemFlow_m3h);
+        const filterLoss = calculateFilterLoss(filterType, maxSystemFlow_m3h);
+        
+        // Výpis dílčích ztrát
+        if(document.getElementById('master-valve-loss-display')) 
+            document.getElementById('master-valve-loss-display').innerText = masterLoss > 0 ? `${masterLoss.toFixed(2)} bar` : "";
+        if(document.getElementById('section-valve-loss-display')) 
+            document.getElementById('section-valve-loss-display').innerText = sectionLoss > 0 ? `${sectionLoss.toFixed(2)} bar` : "";
+        if(document.getElementById('filter-loss-display')) 
+            document.getElementById('filter-loss-display').innerText = filterLoss > 0 ? `${filterLoss.toFixed(2)} bar` : "";
+
+        localLoss_bar = fittingsLoss_bar + masterLoss + sectionLoss + filterLoss;
+        
+    } else {
+        // Zjednodušený výpočet
+        if (totalFrictionLoss_bar > 0) {
+            const pctLoss = totalFrictionLoss_bar * 0.30;
+            localLoss_bar = (pctLoss < 0.5) ? 0.5 : pctLoss;
+        } else {
+            localLoss_bar = 0;
+        }
+    }
+    
+    // 4. Celkové součty
+    const elevationLoss_bar = elevation_m * 0.0981;
+    const totalHead_bar = sprinklerPressure + totalFrictionLoss_bar + localLoss_bar + elevationLoss_bar;
+    const totalHead_m = totalHead_bar / 0.0981;
+    
+    // Uložení globálně
+    GLOBAL_CALC_RESULTS = {
+        frictionLoss_bar: totalFrictionLoss_bar,
+        localLoss_bar: localLoss_bar,
+        elevationLoss_bar: elevationLoss_bar,
+        sprinklerPressure_bar: sprinklerPressure,
+        totalHead_bar: totalHead_bar,
+        totalHead_m: totalHead_m,
+        maxFlow_m3h: maxSystemFlow_m3h
+    };
+    
+    // 5. Výpis do patičky
+    const setRes = (id, val) => {
+        const el = document.getElementById(id);
+        if(el) el.innerText = val;
+    };
+
+    setRes('res-friction-loss', totalFrictionLoss_bar.toFixed(2) + ' bar');
+    setRes('res-local-loss', localLoss_bar.toFixed(2) + ' bar');
+    setRes('res-elevation-loss', elevationLoss_bar.toFixed(2) + ' bar');
+    setRes('res-sprinkler-p', sprinklerPressure.toFixed(2) + ' bar');
+    setRes('res-total-pressure', totalHead_bar.toFixed(2));
+}
+
+// ============================================================================
+// KROK 3: VÝBĚR ČERPADLA - FUNKCE
+// ============================================================================
+
+function renderFilters() {
+    const sets = {
+        type: new Set(),
+        construction: new Set(),
+        size: new Set(),
+        source: new Set(),
+        voltage: new Set(),
+        inverter: new Set()
+    };
+
+    // Projdeme všechna čerpadla a posbíráme unikátní hodnoty
+    PUMP_DATABASE.forEach(p => {
+        if(p.type) sets.type.add(p.type);
+        if(p.construction) sets.construction.add(p.construction);
+        if(p.size) sets.size.add(p.size);
+        if(p.voltage) sets.voltage.add(p.voltage);
+        if(p.inverter) sets.inverter.add(p.inverter);
+        if(p.sources) p.sources.forEach(s => sets.source.add(s));
+    });
+
+    const container = document.getElementById('filters-container');
+    if (!container) return;
+    container.innerHTML = "";
+
+    const addSection = (title, dataSet, groupName, note = "") => {
+        if (dataSet.size === 0) return;
+        
+        const div = document.createElement('div');
+        div.className = "filter-section border-b border-slate-200 pb-2 mb-2";
+        
+        const titleDiv = document.createElement('div');
+        titleDiv.className = "font-bold text-[10px] text-slate-800 uppercase mb-1";
+        titleDiv.innerText = title; 
+        div.appendChild(titleDiv);
+        
+        // Tlačítko "Vše"
+        const selectAllWrapper = document.createElement('label');
+        selectAllWrapper.className = "flex items-center gap-2 mb-1 cursor-pointer";
+        selectAllWrapper.innerHTML = `
+            <input type="checkbox" class="accent-blue-600 select-all-btn" data-group="${groupName}" checked onchange="toggleFilterGroup(this)">
+            <span class="text-xs text-blue-600 font-bold">Vše</span>
+        `;
+        div.appendChild(selectAllWrapper);
+
+        Array.from(dataSet).sort().forEach(val => {
+            const label = document.createElement('label');
+            label.className = "flex items-center gap-2 mb-0.5 cursor-pointer";
+            label.innerHTML = `
+                <input type="checkbox" class="accent-blue-600" name="${groupName}" value='${val}' checked onchange="calculatePumpSearch()">
+                <span class="text-xs text-slate-600">${val}</span>
+            `;
+            div.appendChild(label);
+        });
+        container.appendChild(div);
+    };
+
+    addSection("Typ čerpadla", sets.type, 'ftype');
+    addSection("Konstrukce", sets.construction, 'fconst');
+    addSection("Zdroj vody", sets.source, 'fsource');
+    addSection("Průměr čerpadla", sets.size, 'fsize', '(pouze ponorná)');
+    addSection("Napětí", sets.voltage, 'fvolt');
+    addSection("Frekvenční měnič", sets.inverter, 'finv');
+}
+
+function toggleFilterGroup(sourceCheckbox) {
+    const groupName = sourceCheckbox.dataset.group;
+    const inputs = document.querySelectorAll(`input[name="${groupName}"]`);
+    inputs.forEach(inp => inp.checked = sourceCheckbox.checked);
+    calculatePumpSearch();
+}
+
+function calculatePumpSearch() {
+    // 1. KONTROLA DATABÁZE (Jestli se vůbec načetla data z CSV)
+    if (!PUMP_DATABASE || PUMP_DATABASE.length === 0) {
+        console.warn("Databáze čerpadel je prázdná!");
+        // Pokud nemáme data, zkusíme zobrazit hlášku
+        const notFoundMsg = document.getElementById('msg-notfound-3');
+        if (notFoundMsg) {
+            notFoundMsg.classList.remove('hidden');
+            notFoundMsg.querySelector('p').innerHTML = "Chyba: Databáze čerpadel je prázdná.<br>Zkontrolujte načítání dat (CSV).";
+        }
+        return;
+    }
+
+    const pUnit = document.getElementById('pump-unit-pressure').value;
+    const fUnit = document.getElementById('pump-unit-flow').value;
+    
+    const userP_input = parseFloat(document.getElementById('input-pressure').value) || 0;
+    const userF_input = parseFloat(document.getElementById('input-flow').value) || 0;
+    
+    // 2. OPRAVA JEDNOTEK (Lokální definice pro jistotu)
+    const CONV_F = { m3h: 1, ls: 3.6, lmin: 0.06 }; 
+    const CONV_P = { bar: 10.197, m: 1, kPa: 101.97 };
+
+    const reqHeadM = userP_input * PUMP_CONV_P[pUnit];
+    const reqFlowM3h = userF_input * PUMP_CONV_F[fUnit];
+    
+    // 3. NASTAVENÍ OMEZENÍ (NATVRDO)
+    // Ořezáváme 5 % z každé strany křivky. 
+    // Tím eliminujeme nuly a extrémy, ale zachováme většinu rozsahu.
+    const RANGE_CUTOFF = 0.05; 
+    const MIN_RESERVE_M = -0.5; // Povolíme i drobnou chybku (0.5m pod limit), aby to nebylo tak přísné
+
+    const results = [];
+    
+    // Debug výpis do konzole (F12), abys viděl, co se děje
+    // console.log(`Hledám: Q=${reqFlowM3h.toFixed(2)} m3/h, H=${reqHeadM.toFixed(2)} m`);
+
+    for (const pump of PUMP_DATABASE) {
+        // A. Filtry (typ, napětí...)
+        // Pokud funkce passPumpFilters vrací false, čerpadlo přeskočíme.
+        if (!passPumpFilters(pump)) continue;
+        
+        if (pump.points && pump.points.length > 0) {
+            const minQ = pump.points[0].q;
+            const maxQ = pump.points[pump.points.length - 1].q;
+            
+            // B. Kontrola efektivního rozsahu (NATVRDO)
+            const range = maxQ - minQ;
+            const validMin = minQ + (RANGE_CUTOFF * range);
+            const validMax = maxQ - (RANGE_CUTOFF * range);
+            
+            // Pokud je požadavek mimo tento rozsah, čerpadlo vyřadíme.
+            if (reqFlowM3h < validMin || reqFlowM3h > validMax) {
+                // console.log(`Vyřazeno (rozsah): ${pump.name}, Q=${reqFlowM3h} mimo <${validMin}, ${validMax}>`);
+                continue; 
+            }
+
+        } else {
+            // Čerpadlo bez dat
+            continue; 
+        }
+        
+        // C. Výpočet výkonu
+        const actualH = interpolate(reqFlowM3h, pump.points);
+        
+        if (actualH === null) continue;
+        
+        // D. Kontrola tlaku (musí to vytlačit)
+        if (actualH < (reqHeadM + MIN_RESERVE_M)) {
+            // console.log(`Vyřazeno (tlak): ${pump.name}, H=${actualH} < Req=${reqHeadM}`);
+            continue;
+        }
+        
+        results.push({
+            ...pump,
+            actualHeadM: actualH,
+            marginM: actualH - reqHeadM
+        });
+    }
+    
+    // Seřadíme podle rezervy
+    results.sort((a, b) => a.marginM - b.marginM);
+    CURRENT_PUMP_RESULTS = results.slice(0, 6);
+    
+    // --- Vykreslení UI ---
+    if(document.getElementById('pump-count')) 
+        document.getElementById('pump-count').innerText = CURRENT_PUMP_RESULTS.length;
+
+    const tabsContainer = document.getElementById('tabs-header');
+    const resultView = document.getElementById('pump-result-view');
+    const notFoundMsg = document.getElementById('msg-notfound-3');
+    const emptyMsg = document.getElementById('msg-empty-3');
+
+    if (tabsContainer) tabsContainer.innerHTML = '';
+    
+    // STAV: Žádné výsledky
+    if (CURRENT_PUMP_RESULTS.length === 0) {
+        if (resultView) resultView.classList.add('hidden');
+        if (notFoundMsg) {
+            notFoundMsg.classList.remove('hidden');
+            const msgText = notFoundMsg.querySelector('p');
+            if(msgText) {
+                msgText.innerHTML = "Vašim požadavkům nevyhovuje žádné čerpadlo v databázi.<br>Zkuste upravit filtry nebo snížit požadovaný tlak.";
+            }
+        }
+        return;
+    }
+    
+    // STAV: Nalezeno
+    if (notFoundMsg) notFoundMsg.classList.add('hidden');
+    if (resultView) {
+        resultView.classList.remove('hidden');
+        setTimeout(() => resultView.classList.remove('opacity-0'), 10);
+    }
+
+    // Generování tlačítek
+    CURRENT_PUMP_RESULTS.forEach((pump, idx) => {
+        const marginUserUnit = pump.marginM / (PUMP_CONV_P[pUnit] || CONV_P[pUnit]);
+        const btn = document.createElement('button');
+        
+        const baseClass = "flex-none px-4 py-3 rounded-t-lg font-bold text-xs uppercase tracking-wide transition-all border-t-2 border-l border-r border-b-0 ";
+        const activeClass = "bg-white text-blue-700 border-blue-500 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] translate-y-[1px] z-10";
+        const inactiveClass = "bg-slate-50 text-slate-500 border-transparent hover:bg-slate-100 hover:text-slate-700 mb-1"; 
+        
+        btn.className = baseClass + (idx === 0 ? activeClass : inactiveClass);
+        const badgeColor = marginUserUnit < 0.2 ? 'bg-amber-100 text-amber-700' : (idx === 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-500');
+
+        btn.innerHTML = `
+            ${pump.name} 
+            <span class="${badgeColor} ml-1.5 px-1.5 py-0.5 rounded text-[10px]">+${marginUserUnit.toFixed(1)}</span>
+        `;
+        
+        btn.onclick = () => {
+            Array.from(tabsContainer.children).forEach(b => {
+                b.className = baseClass + inactiveClass;
+                b.querySelector('span').className = "bg-slate-200 text-slate-500 ml-1.5 px-1.5 py-0.5 rounded text-[10px]";
+            });
+            btn.className = baseClass + activeClass;
+            btn.querySelector('span').className = "bg-blue-100 text-blue-700 ml-1.5 px-1.5 py-0.5 rounded text-[10px]";
+            showPumpDetail(idx, reqHeadM, reqFlowM3h, pUnit, fUnit);
+        };
+        tabsContainer.appendChild(btn);
+    });
+    
+    showPumpDetail(0, reqHeadM, reqFlowM3h, pUnit, fUnit);
+}
+
+function showPumpDetail(index, userP, userF, pUnit, fUnit) {
+    const pump = CURRENT_PUMP_RESULTS[index];
+    if (!pump) return;
+
+    // 1. Základní texty
+    // Používáme ?.text, abychom předešli chybám, pokud by element neexistoval
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = val;
+    };
+
+    setText('res-name', pump.name);
+    setText('res-construction', pump.construction || "-");
+    setText('res-voltage', pump.voltage || "-");
+    setText('res-inverter', pump.inverter || "-");
+    setText('res-size', pump.size || "-");
+    
+    // Zdroje - pole na string
+    const sourcesStr = (pump.sources && pump.sources.length > 0) ? pump.sources.join(", ") : "-";
+    setText('res-sources', sourcesStr);
+
+    // 2. Tagy (Barevné štítky)
+    const tagsContainer = document.getElementById('res-tags');
+    if (tagsContainer) {
+        tagsContainer.innerHTML = "";
+        const addTag = (text, color) => {
+            if (!text) return;
+            tagsContainer.innerHTML += `<span class="text-[10px] font-bold text-${color}-600 bg-${color}-50 px-2 py-1 rounded-full uppercase tracking-wide border border-${color}-100">${text}</span>`;
+        };
+        addTag(pump.type, 'blue');
+        // Pokud je to automat, přidáme tag
+        if (pump.construction && pump.construction.toUpperCase().includes("AUTOMAT")) {
+            addTag("Automat", "green");
+        }
+    }
+
+    // 3. Varování pro vodovod
+    const warnBox = document.getElementById('res-warning-vodovod');
+    if (warnBox) {
+        const isVodovodOnly = pump.sources.length === 1 && pump.sources[0].toUpperCase().includes("VODOVOD");
+        if (isVodovodOnly) warnBox.classList.remove('hidden');
+        else warnBox.classList.add('hidden');
+    }
+
+    // 4. Výkonová data (Přepočet)
+    const actVal = pump.actualHeadM / PUMP_CONV_P[pUnit];
+    const marginVal = pump.marginM / PUMP_CONV_P[pUnit];
+
+    setText('res-actual', `${actVal.toFixed(2)} ${pUnit}`);
+    
+    const marginEl = document.getElementById('res-margin');
+    if (marginEl) {
+        marginEl.innerHTML = `Rezerva: <b class="ml-1 text-green-700">+${marginVal.toFixed(2)} ${pUnit}</b>`;
+    }
+
+    // 5. Odkaz
+    const linkEl = document.getElementById('res-link');
+    if (linkEl) {
+        if (pump.link) {
+            linkEl.href = pump.link;
+            linkEl.classList.remove('pointer-events-none', 'opacity-50');
+            linkEl.innerHTML = `<span>📄</span> Odkaz na E-shop <span class="group-hover:translate-x-1 transition-transform">→</span>`;
+        } else {
+            linkEl.href = "#";
+            linkEl.classList.add('pointer-events-none', 'opacity-50');
+            linkEl.innerHTML = `<span>🚫</span> Odkaz není k dispozici`;
+        }
+    }
+
+    // 6. Vykreslení grafu
+    // Musíme počkat, až je element viditelný, jinak Plotly může zlobit s velikostí
+    requestAnimationFrame(() => {
+        drawChart(pump, userP, userF, pUnit, fUnit);
+    });
+}
+
+function drawChart(pump, reqP, reqF, pUnit, fUnit) {
+    if (!pump || !pump.points) return;
+
+    const points = pump.points;
+    const xDense = [], yDense = [];
+    const minQ = points[0].q, maxQ = points[points.length - 1].q;
+    
+    // Generování bodů pro hladkou křivku
+    for (let i = 0; i <= 150; i++) {
+        const q = minQ + (maxQ - minQ) * (i / 150);
+        const h = interpolate(q, points);
+        if (h !== null) {
+            // Přepočet jednotek pro zobrazení
+            xDense.push(q / PUMP_CONV_F[fUnit]);
+            yDense.push(h / PUMP_CONV_P[pUnit]);
+        }
+    }
+    
+    // Přepočet bodu uživatele a skutečného bodu
+    const userX = reqF / PUMP_CONV_F[fUnit];
+    const userY = reqP / PUMP_CONV_P[pUnit];
+    const actY = pump.actualHeadM / PUMP_CONV_P[pUnit];
+    
+    const traceCurve = {
+        x: xDense, y: yDense,
+        mode: 'lines', name: 'Křivka',
+        line: { color: '#2563eb', width: 3, shape: 'spline' },
+        hovertemplate: `Průtok: %{x:.2f} ${fUnit}<br>Tlak: %{y:.2f} ${pUnit}<extra></extra>`
+    };
+    
+    const traceUser = {
+        x: [userX], y: [userY],
+        mode: 'markers', name: 'Požadavek',
+        marker: { color: '#ef4444', size: 12, symbol: 'x', line: { width: 2 } },
+        hovertemplate: `Váš požadavek<br>%{x:.2f} ${fUnit}<br>%{y:.2f} ${pUnit}<extra></extra>`
+    };
+    
+    const traceActual = {
+        x: [userX], y: [actY],
+        mode: 'markers', name: 'Výkon',
+        marker: { color: '#16a34a', size: 10 },
+        hovertemplate: `Skutečný tlak<br>%{y:.2f} ${pUnit}<extra></extra>`
+    };
+    
+    const layout = {
+        margin: { t: 20, r: 20, l: 50, b: 40 },
+        hovermode: 'closest',
+        plot_bgcolor: 'white',
+        xaxis: {
+            title: `Průtok [${fUnit}]`,
+            showgrid: true, gridcolor: '#f3f4f6',
+            showline: true, linecolor: '#e5e7eb',
+            zeroline: false
+        },
+        yaxis: {
+            title: `Tlak [${pUnit}]`,
+            showgrid: true, gridcolor: '#f3f4f6',
+            showline: true, linecolor: '#e5e7eb',
+            zeroline: false
+        },
+        legend: { orientation: 'h', y: -0.15 },
+        autosize: true
+    };
+    
+    Plotly.newPlot('plotly-chart', [traceCurve, traceUser, traceActual], layout, { responsive: true, displayModeBar: false });
+}
+
+function interpolate(q, points) {
+    if (q < points[0].q || q > points[points.length - 1].q) return null;
+    
+    for (let i = 0; i < points.length; i++) {
+        if (points[i].q === q) return points[i].h;
+        if (i < points.length - 1 && q >= points[i].q && q <= points[i + 1].q) {
+            const q1 = points[i].q, h1 = points[i].h;
+            const q2 = points[i + 1].q, h2 = points[i + 1].h;
+            return h1 + (q - q1) * (h2 - h1) / (q2 - q1);
+        }
+    }
+    return null;
+}
+
+function passPumpFilters(pump) {
+    const getChecked = (name) => {
+        const inputs = document.querySelectorAll(`input[name="${name}"]:checked`);
+        // Pokud nejsou v DOM žádné inputy (filtry se nenačetly), vrátíme prázdné pole
+        if (document.querySelectorAll(`input[name="${name}"]`).length === 0) return [];
+        return Array.from(inputs).map(cb => cb.value);
+    };
+
+    const typesChecked = getChecked('ftype');
+    const constChecked = getChecked('fconst');
+    const sourcesChecked = getChecked('fsource');
+    const sizeChecked = getChecked('fsize');
+    const voltagesChecked = getChecked('fvolt');
+    const invChecked = getChecked('finv');
+
+    // Pokud je pole prázdné (uživatel nic nezaškrtnul NEBO filtry neexistují), filtr ignorujeme (vracíme true = projde)
+    if (typesChecked.length > 0 && !typesChecked.includes(pump.type)) return false;
+    if (constChecked.length > 0 && pump.construction && !constChecked.includes(pump.construction)) return false;
+    if (sourcesChecked.length > 0 && pump.sources && !pump.sources.some(s => sourcesChecked.includes(s))) return false;
+    if (sizeChecked.length > 0 && pump.size && !sizeChecked.includes(pump.size)) return false;
+    if (voltagesChecked.length > 0 && pump.voltage && !voltagesChecked.includes(pump.voltage)) return false;
+    if (invChecked.length > 0 && pump.inverter && !invChecked.includes(pump.inverter)) return false;
+
+    return true;
+}
+
+function applyFilters() {
+    // Automaticky přepočítat výsledky
+    if (CURRENT_PUMP_RESULTS.length > 0) {
+        calculatePumpSearch();
+    }
+}
+
+function toggleAllSources(checked) {
+    document.querySelectorAll('.filter-source').forEach(cb => cb.checked = checked);
+    applyFilters();
+}
+
+function toggleAllTypes(checked) {
+    document.querySelectorAll('.filter-type').forEach(cb => cb.checked = checked);
+    applyFilters();
+}
+
+function toggleAllVoltages(checked) {
+    document.querySelectorAll('.filter-voltage').forEach(cb => cb.checked = checked);
+    applyFilters();
+}
+
+function updatePumpUnits() {
+    // Volitelně přepočítat, pokud už jsou zobrazeny výsledky
+    if (CURRENT_PUMP_RESULTS.length > 0) {
+        calculatePumpSearch();
+    }
+}
+
+// ============================================================================
+// INICIALIZACE
+// ============================================================================
+function loadPumpDatabase() {
+    // 1. KROK DIAGNOSTIKY: Existuje vůbec proměnná s daty?
+    if (typeof PUMP_CSV_DATA === 'undefined') {
+        alert("CHYBA: V kódu úplně chybí proměnná 'PUMP_CSV_DATA'!\n\nPravděpodobně jste ji omylem smazali při úpravách. Vraťte ji do skriptu.");
+        return;
+    }
+    
+    if (!PUMP_CSV_DATA || PUMP_CSV_DATA.length < 100) {
+        alert("CHYBA: Proměnná 'PUMP_CSV_DATA' je prázdná nebo poškozená!\n\nZkontrolujte, zda obsahuje data čerpadel.");
+        return;
+    }
+
+    console.log("Diagnostika: Data nalezena, délka řetězce: " + PUMP_CSV_DATA.length);
+
+    try {
+        // 2. KROK DIAGNOSTIKY: Rozdělení na řádky (bezpečnější regex)
+        // Zvládne Windows (CRLF), Linux (LF) i starý Mac (CR) konce řádků
+        const lines = PUMP_CSV_DATA.trim().split(/\r\n|\n|\r/);
+        
+        console.log("Diagnostika: Počet řádků: " + lines.length);
+
+        if (lines.length < 5) {
+            alert("CHYBA: Data obsahují podezřele málo řádků (" + lines.length + ").\nZkontrolujte formátování CSV dat.");
+            return;
+        }
+
+        let cleanData = [];
+        let lastPump = null;
+
+        // Procházíme řádky (přeskakujeme první 2 řádky hlaviček)
+        for (let i = 2; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue; 
+
+            // Rozdělení podle středníku
+            const row = line.split(';');
+            
+            // Jméno čerpadla (sloupec 0)
+            let name = row[0] ? row[0].trim() : "";
+            
+            // A. JE TO NOVÉ ČERPADLO? (Má vyplněné jméno?)
+            if (name !== "") {
+                // Odstranění nadbytečných uvozovek z průměru (např. "3""" -> 3")
+                let rawSize = row[3] ? row[3].replace(/"/g, '').trim() : "";
+                
+                // Zdroje vody
+                let srcs = [row[4], row[5], row[6], row[7]];
+                let validSrcs = srcs.filter(s => s && s.trim() !== "").map(s => s.trim());
+
+                lastPump = {
+                    name: name,
+                    type: row[1] ? row[1].trim() : "Ostatní",
+                    construction: row[2] ? row[2].trim() : "",
+                    size: rawSize,
+                    sources: validSrcs,
+                    voltage: row[8] ? row[8].trim() : "",
+                    inverter: row[9] ? row[9].trim() : "",
+                    link: row[10] ? row[10].trim() : "",
+                    points: [] 
+                };
+                cleanData.push(lastPump);
+            }
+
+            // B. JE TO BOD KŘIVKY? (Sloupce 11 a 12 mají čísla)
+            if (lastPump) {
+                // Ošetření: nahradíme čárku tečkou, pokud tam je
+                let qStr = row[11] ? row[11].replace(',', '.').trim() : "";
+                let hStr = row[12] ? row[12].replace(',', '.').trim() : "";
+
+                if (qStr !== "" && hStr !== "") {
+                    let qVal = parseFloat(qStr);
+                    let hVal = parseFloat(hStr);
+
+                    if (!isNaN(qVal) && !isNaN(hVal)) {
+                        lastPump.points.push({ q: qVal, h: hVal });
+                    }
+                }
+            }
+        }
+
+        // Seřadíme body
+        cleanData.forEach(pump => {
+            pump.points.sort((a, b) => a.q - b.q);
+        });
+
+        // 3. KROK DIAGNOSTIKY: Výsledek
+        if (cleanData.length === 0) {
+            alert("VAROVÁNÍ: Funkce proběhla, ale nenašla ŽÁDNÁ čerpadla.\n\nZkontrolujte, zda jsou data oddělena středníky (;).");
+        } else {
+            console.log(`Úspěch: Načteno ${cleanData.length} čerpadel.`);
+        }
+
+        // Uložení do globální proměnné
+        PUMP_DATABASE = cleanData;
+        
+        // Inicializace UI
+        renderFilters();
+        if (typeof calculatePumpSearch === 'function') {
+            calculatePumpSearch();
+        }
+
+    } catch (e) {
+        console.error("Kritická chyba parsování:", e);
+        alert("Kritická chyba ve funkci loadPumpDatabase:\n" + e.message);
+    }
+}
+
+// Funkce pro naplnění selectů ventilů a filtrů
+function populateValveSelects() {
+    const valveOpts = `
+        <optgroup label="Hunter PGV">
+            <option value="PGV-100-1">PGV 100/101G (1")</option>
+            <option value="PGV-151-1.5">PGV 151 (6/4")</option>
+            <option value="PGV-201-2">PGV 201 (2")</option>
+        </optgroup>
+        <optgroup label="Hunter ICV/IBV">
+            <option value="ICV-101-1">ICV/IBV 101G (1")</option>
+            <option value="ICV-151-1.5">ICV/IBV 151G (6/4")</option>
+            <option value="ICV-201-2">ICV/IBV 201G (2")</option>
+            <option value="ICV-301-3">ICV/IBV 301G (3")</option>
+        </optgroup>
+    `;
+    
+    const masterSel = document.getElementById('select-master-valve');
+    const sectionSel = document.getElementById('select-section-valve');
+    
+    if(masterSel && masterSel.options.length <= 1) masterSel.innerHTML += valveOpts;
+    if(sectionSel && sectionSel.options.length <= 1) sectionSel.innerHTML += valveOpts;
+
+    const filterSel = document.getElementById('select-filter');
+    if(filterSel && filterSel.options.length <= 1) {
+        filterSel.innerHTML += `
+            <optgroup label="Plastové (Diskové/Sítové)">
+                <option value="FLC-34">Filtr 3/4" (FLC)</option>
+                <option value="FLC-1">Filtr 1" (FLC)</option>
+                <option value="FLE-54">Filtr 5/4" (FLE)</option>
+                <option value="FLE-64">Filtr 6/4" (FLE)</option>
+                <option value="FLF-2">Filtr 2" (FLF)</option>
+            </optgroup>
+            <optgroup label="Mosazné (Sítové)">
+                <option value="FF06-12">FF06/FK06 - 1/2"</option>
+                <option value="FF06-34">FF06/FK06 - 3/4"</option>
+                <option value="FF06-1">FF06/FK06 - 1"</option>
+                <option value="FF06-54">FF06/FK06 - 5/4"</option>
+                <option value="F74CS-34">F74CS - 3/4"</option>
+                <option value="F74CS-1">F74CS - 1"</option>
+                <option value="F74CS-54">F74CS - 5/4"</option>
+                <option value="F76S-1">F76S - 1"</option>
+                <option value="F76S-54">F76S - 5/4"</option>
+                <option value="F76S-64">F76S - 6/4"</option>
+                <option value="F76S-2">F76S - 2"</option>
+            </optgroup>
+        `;
+    }
+}
+
+// Hlavní spouštěč po načtení stránky
+window.addEventListener('DOMContentLoaded', () => {
+    // 1. Naplníme ventily
+    populateValveSelects();
+
+    // 2. Výchozí trysky – chyba tady NESMÍ blokovat načtení čerpadel
+    try {
+        if (typeof changeSeries === 'function') {
+            changeSeries();
+        }
+    } catch (e) {
+        console.error("Chyba v changeSeries:", e);
+    }
+
+    // 3. Načíst databázi čerpadel – vždy ve vlastním try-catch
+    try {
+        loadPumpDatabase();
+    } catch (e) {
+        console.error("Kritická chyba při načítání čerpadel:", e);
+    }
+});
+
+// ============================================================================
+// MOBILNÍ SIDEBAR
+// ============================================================================
+function mobGetSidebar() {
+    for (const id of ['step-1-screen','step-2-screen','step-3-screen']) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+            return el.querySelector(':scope > aside');
+        }
+    }
+    return null;
+}
+function mobOpenSidebar() {
+    const sb = mobGetSidebar();
+    if (!sb) return;
+    sb.classList.add('mob-open');
+    document.getElementById('mobile-backdrop').classList.add('mob-visible');
+    
+    // Přepnutí ikon - schová šipku, ukáže křížek
+    document.getElementById('fab-icon-arrow').style.display = 'none';
+    document.getElementById('fab-icon-close').style.display = 'block';
+}
+
+function mobCloseSidebar() {
+    document.querySelectorAll('aside.mob-open').forEach(sb => sb.classList.remove('mob-open'));
+    document.getElementById('mobile-backdrop').classList.remove('mob-visible');
+    
+    // Přepnutí ikon - schová křížek, ukáže šipku
+    const fabArrow = document.getElementById('fab-icon-arrow');
+    const fabClose = document.getElementById('fab-icon-close');
+    if (fabArrow) fabArrow.style.display = 'block';
+    if (fabClose) fabClose.style.display = 'none';
+}
+function mobToggleSidebar() {
+    const sb = mobGetSidebar();
+    if (!sb) return;
+    sb.classList.contains('mob-open') ? mobCloseSidebar() : mobOpenSidebar();
+}
+
+// Zavři sidebar při přepnutí kroku
+const _mobOrigShowStep = showStep;
+window.showStep = function(step) {
+    mobCloseSidebar();
+    _mobOrigShowStep(step);
+};
+
+</script>
